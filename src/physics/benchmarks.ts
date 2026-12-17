@@ -273,11 +273,13 @@ export function computeReferenceComparison(
   const reviews = Object.values(reviewedSites).filter((r) => r.envClass === 'pyramidal_sic3');
   const heights = reviews.map((r) => r.anchorSiDzA);
   const meanHeight = heights.length ? heights.reduce((s, v) => s + v, 0) / heights.length : null;
+  const importedCount = reviews.filter((r) => r.origin === 'traces_json' || r.origin === 'csv').length;
+  const importedNote = importedCount > 0 ? ` ${importedCount} of ${reviews.length} values were imported from saved files, not recomputed here.` : '';
   rows.push(
     row({
       id: 'surrogate_si_height',
       group: 'surrogate',
-      method: `Morse surrogate z-relaxation (${reviews.length} reviewed Si@C3)`,
+      method: `Morse surrogate z-relaxation (${reviews.length} reviewed Si@C3${importedCount ? `, ${importedCount} imported` : ''})`,
       quantity: 'Si height above lattice plane',
       unit: 'Å',
       value: meanHeight,
@@ -290,7 +292,7 @@ export function computeReferenceComparison(
       note:
         meanHeight === null
           ? 'Run the defect agent on pyramidal Si@C3 sites to fill this row.'
-          : 'Mean over reviewed sites, xy fixed to the STEM columns. The pair surrogate reproduces the MACE Si–C length but leaves Si height seed-dependent (about 0.66–0.99 Å for seeds 0.55–1.7 Å); use real MACE through python/atomic_mcp_server.py for buckling.',
+          : 'Mean over reviewed sites, xy fixed to the STEM columns. The pair surrogate reproduces the MACE Si–C length but leaves Si height seed-dependent (about 0.66–0.99 Å for seeds 0.55–1.7 Å); use real MACE through python/atomic_mcp_server.py for buckling.' + importedNote,
     })
   );
 

@@ -324,3 +324,95 @@ test('Defect-zoom NVT MD and 50-frame outlier time series produce physical cutof
   assert.equal(ts.length, 50);
   assert.ok(ts.every((pt) => pt.totalSi > 0 && Number.isFinite(pt.maxAsymRatio)));
 });
+
+test('Saved-state import round-trips this app\'s own exports and rejects foreign sites', async () => {
+  const { buildBoundingBoxesCsv, buildSiObjectsCsv, buildTracesJson } = await import('./exportCode');
+  const { loadSavedAgentState, mergeAgentState, parseCsv, parseImportFile, saveAgentState, STORAGE_KEY } = await import(
+    './savedState'
+  );
+  const payload = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'public/data/stem_coords.json'), 'utf-8')
+  ) as StemCoordsPayload;
+  const frames = unpackStemFrames(payload);
+  const catalog = catalogUniqueSiEnvironmentsAllFrames(frames, 0.1568);
+  const keys = new Set(catalog.allSites.map((s) => s.key));
+  const site = catalog.allSites.find((s) => s.envClass === 'pyramidal_sic3')!;
+
+  const review: AgentSiteReview = {
+    key: site.key, frameIdx: site.frameIdx, anchorSiIdx: site.anchorSiIdx, envClass: site.envClass,
+    modelUsed: 'claude-sonnet-5-5', providerUsed: 'anthropic', anchorSiDzA: 0.712, energyGainEv: -0.3,
+    recommendedSicCutA: 2.21, covalentBonds3d: 3, strainedBridges: 1, brokenPoreGaps: 0, naiveAsymError: false,
+    classificationSummary: 'x', narrative: 'note, with "quotes"', reviewedAtIso: '2026-12-17T00:00:00Z',
+  };
+  const box = {
+    id: 'box-1', frameIdx: site.frameIdx, source: 'user' as const, label: 'Pore, rim', category: 'custom' as const,
+    xMinA: 1, yMinA: 2, xMaxA: 10, yMaxA: 12, cCount: 30, siCount: 2, siIndices: [4, 9], createdAtIso: '',
+  };
+  const run = {
+    runId: 'run-1', frameIdx: site.frameIdx, anchorSiIdx: site.anchorSiIdx, provider: 'anthropic' as const,
+    model: 'claude-sonnet-5-5', startedAtIso: '', status: 'complete' as const, turns: [], committedCutoffs: [],
+    finalNarrative: '',
+  };
+
+  // Traces JSON restores everything, tagged as imported.
+  const traces = parseImportFile('t.json', buildTracesJson([run], [box], { [site.key]: review }), keys, frames.length);
+  assert.equal(traces.kind, 'traces_json');
+  assert.equal(traces.reviewedSites[site.key].anchorSiDzA, 0.712);
+  assert.equal(traces.reviewedSites[site.key].origin, 'traces_json');
+  assert.equal(traces.boundingBoxes.length, 1);
+  assert.equal(traces.agentRuns.length, 1);
+
+  // Si objects CSV restores the summary fields.
+  const csv = parseImportFile('s.csv', buildSiObjectsCsv(catalog.allSites, { [site.key]: review }), keys, frames.length);
+  assert.equal(csv.kind, 'si_objects_csv');
+  assert.deepEqual(Object.keys(csv.reviewedSites), [site.key]);
+  assert.equal(csv.reviewedSites[site.key].anchorSiDzA, 0.712);
+  assert.equal(csv.reviewedSites[site.key].origin, 'csv');
+
+  // Older exports used mace_* column names.
+  const legacy = buildSiObjectsCsv(catalog.allSites, { [site.key]: review })
+    .replace('surrogate_dz_A', 'mace_dz_A')
+    .replace('surrogate_rec_sic_cut_A', 'mace_rec_sic_cut_A');
+  assert.equal(parseImportFile('old.csv', legacy, keys, frames.length).reviewedSites[site.key].anchorSiDzA, 0.712);
+
+  // ROI boxes CSV with quoted label survives.
+  const boxes = parseImportFile('b.csv', buildBoundingBoxesCsv([box]), keys, frames.length);
+  assert.equal(boxes.kind, 'roi_boxes_csv');
+  assert.equal(boxes.boundingBoxes[0].label, 'Pore, rim');
+  assert.deepEqual(boxes.boundingBoxes[0].siIndices, [4, 9]);
+  assert.deepEqual(parseCsv('a,"b,""c"""\n1,2'), [['a', 'b,"c"'], ['1', '2']]);
+
+  // A review for a site this dataset does not have is skipped, not imported.
+  const foreign = parseImportFile(
+    't.json', buildTracesJson([], [], { '99:99999': { ...review, key: '99:99999' } }), keys, frames.length
+  );
+  assert.equal(Object.keys(foreign.reviewedSites).length, 0);
+  assert.equal(foreign.skipped.length, 1);
+  assert.throws(() => parseImportFile('x.csv', 'foo,bar\n1,2', keys, frames.length));
+
+  // Merge: duplicates collapse and a trace replaces a CSV summary.
+  const m = mergeAgentState({ reviewedSites: {}, boundingBoxes: [], agentRuns: [] }, [csv, traces, boxes]);
+  assert.equal(Object.keys(m.state.reviewedSites).length, 1);
+  assert.equal(m.state.reviewedSites[site.key].origin, 'traces_json');
+  assert.equal(m.state.boundingBoxes.length, 1);
+  assert.equal(m.merged.reviews, 1);
+  assert.equal(m.merged.boxes, 1);
+
+  // Browser persistence round-trip through a fake storage.
+  const mem = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+    removeItem: (k: string) => void mem.delete(k),
+  };
+  assert.ok(saveAgentState(m.state, storage));
+  assert.equal(loadSavedAgentState(storage).reviewedSites[site.key].anchorSiDzA, 0.712);
+  saveAgentState({ reviewedSites: {}, boundingBoxes: [], agentRuns: [] }, storage);
+  assert.equal(mem.has(STORAGE_KEY), false);
+
+  // Imported reviews are counted in the surrogate row.
+  const result = runFullAnalysis(frames, DEFAULT_ANALYSIS_CONFIG);
+  const row = computeReferenceComparison(result, m.state.reviewedSites).rows.find((r) => r.id === 'surrogate_si_height')!;
+  assert.match(row.method, /1 imported/);
+  assert.equal(row.value, 0.712);
+});

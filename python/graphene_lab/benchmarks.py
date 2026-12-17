@@ -125,11 +125,14 @@ def compute_reference_comparison(
         reference=None, tolerance="—", verdict="not_a_test",
     ))
 
-    heights = [r["anchorSiDzA"] for r in reviewed_sites.values() if r.get("envClass") == "pyramidal_sic3"]
+    sic3_reviews = [r for r in reviewed_sites.values() if r.get("envClass") == "pyramidal_sic3"]
+    heights = [r["anchorSiDzA"] for r in sic3_reviews]
+    imported = sum(1 for r in sic3_reviews if r.get("origin") in ("traces_json", "csv"))
     mean_h = sum(heights) / len(heights) if heights else None
     rows.append(_row(
         id="surrogate_si_height", group="surrogate",
-        method=f"Morse surrogate z-relaxation ({len(heights)} reviewed Si@C3)",
+        method=f"Morse surrogate z-relaxation ({len(heights)} reviewed Si@C3"
+               + (f", {imported} imported" if imported else "") + ")",
         quantity="Si height above lattice plane", unit="Å", value=mean_h, reference=ref["dft"]["si_height"],
         mace_value=ref["dft"]["si_height_mace"], tolerance=f"±{TOLERANCES['si_height_A']:.2f} Å",
         verdict="info" if mean_h is None else _within(mean_h, ref["dft"]["si_height"], TOLERANCES["si_height_A"]),

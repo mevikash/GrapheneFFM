@@ -341,6 +341,8 @@ export interface AgentSiteReview {
   committedCutoff?: AgentCommittedCutoff;
   narrative: string;
   reviewedAtIso: string;
+  /** Where this review came from; absent means produced in this session. */
+  origin?: 'session' | 'traces_json' | 'csv';
 }
 
 export interface AgentRunRecord {

@@ -4,6 +4,15 @@ import { DefectMaceView } from './components/DefectMaceView';
 import { MdValidationView } from './components/MdValidationView';
 import { PotentialsView } from './components/PotentialsView';
 import { ReferenceView } from './components/ReferenceView';
+import { SavedStatePanel, summariseImport, type ImportReport } from './components/SavedStatePanel';
+import { DevelopmentStatusPanel } from './components/DevelopmentStatusPanel';
+import {
+  loadSavedAgentState,
+  mergeAgentState,
+  parseImportFile,
+  saveAgentState,
+  type ImportResult,
+} from './physics/savedState';
 import { SiDynamicsView } from './components/SiDynamicsView';
 import { StemLatticeView } from './components/StemLatticeView';
 import { TABS, TopBar, type LabTab } from './components/TopBar';
@@ -47,12 +56,20 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [config, setConfig] = useState<AnalysisConfig>(DEFAULT_ANALYSIS_CONFIG);
 
-  // Optional MACE-MCP + BYO-LLM shared state: strictly empty / nothing preconfigured on startup
-  const [boundingBoxes, setBoundingBoxes] = useState<DefectBoundingBox[]>([]);
-  const [reviewedSites, setReviewedSites] = useState<Record<string, AgentSiteReview>>({});
-  const [agentRuns, setAgentRuns] = useState<AgentRunRecord[]>([]);
+  // Defect-agent state: restored from this browser if a previous session saved any.
+  const [initialSaved] = useState(() => loadSavedAgentState());
+  const [boundingBoxes, setBoundingBoxes] = useState<DefectBoundingBox[]>(initialSaved.boundingBoxes);
+  const [reviewedSites, setReviewedSites] = useState<Record<string, AgentSiteReview>>(initialSaved.reviewedSites);
+  const [agentRuns, setAgentRuns] = useState<AgentRunRecord[]>(initialSaved.agentRuns);
   const [selectedSiKeys, setSelectedSiKeys] = useState<string[]>([]);
-  const [optionalMaceOverlay, setOptionalMaceOverlay] = useState<boolean>(false);
+  const [optionalMaceOverlay, setOptionalMaceOverlay] = useState<boolean>(
+    Object.keys(initialSaved.reviewedSites).length > 0
+  );
+  const [persisted, setPersisted] = useState(true);
+
+  useEffect(() => {
+    setPersisted(saveAgentState({ reviewedSites, boundingBoxes, agentRuns }));
+  }, [reviewedSites, boundingBoxes, agentRuns]);
 
   // Load real 50-frame HAADF-STEM coordinate & grayscale datasets
   useEffect(() => {
@@ -142,6 +159,29 @@ export default function App() {
       [review.key]: review,
     }));
   }, []);
+
+  const handleImportFiles = useCallback(
+    (files: { name: string; text: string }[]): ImportReport => {
+      const knownKeys = new Set(siCatalog?.allSites.map((s) => s.key) ?? []);
+      const frameCount = rawFrames?.length ?? 0;
+      const results: ImportResult[] = [];
+      const errors: string[] = [];
+      for (const f of files) {
+        try {
+          results.push(parseImportFile(f.name, f.text, knownKeys, frameCount));
+        } catch (err) {
+          errors.push(err instanceof Error ? err.message : `${f.name}: could not be read.`);
+        }
+      }
+      const summary = mergeAgentState({ reviewedSites, boundingBoxes, agentRuns }, results);
+      setReviewedSites(summary.state.reviewedSites);
+      setBoundingBoxes(summary.state.boundingBoxes);
+      setAgentRuns(summary.state.agentRuns);
+      if (summary.added.reviews > 0) setOptionalMaceOverlay(true);
+      return { files: summariseImport(results), errors, added: summary.added, merged: summary.merged };
+    },
+    [siCatalog, rawFrames, reviewedSites, boundingBoxes, agentRuns]
+  );
 
   const handleResetAgentWorkflow = useCallback(() => {
     setAgentRuns([]);
@@ -319,6 +359,19 @@ export default function App() {
 
             <div key={activeTab} className="sci-section">
             {activeTab === 'stem' && (
+              <SavedStatePanel
+                counts={{
+                  reviews: Object.keys(reviewedSites).length,
+                  boxes: boundingBoxes.length,
+                  runs: agentRuns.length,
+                }}
+                persisted={persisted}
+                onImport={handleImportFiles}
+                onClear={handleResetAgentWorkflow}
+              />
+            )}
+
+            {activeTab === 'stem' && (
               <StemLatticeView
                 analysis={analysis}
                 stemPixels={stemPixels}
@@ -366,6 +419,8 @@ export default function App() {
             {activeTab === 'md' && <MdValidationView analysis={analysis} />}
 
             {activeTab === 'dynamics' && <SiDynamicsView analysis={analysis} />}
+
+            {activeTab === 'stem' && <DevelopmentStatusPanel analysis={analysis} comparison={benchmarks} />}
 
             {activeTab === 'reference' && <ReferenceView analysis={analysis} />}
 
