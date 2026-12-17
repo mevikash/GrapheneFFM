@@ -1,6 +1,16 @@
 # Graphene Force-Field Discovery Lab (Python Package)
 
-Complete modular Python conversion of the **Challenge 2.2 — Graphene Force-Field Discovery** workstation for 50-frame HAADF-STEM Si-doped graphene (`3DStack13-1`, Valleti, Ziatdinov, Kalinin, *Science Advances* 2021).
+Complete modular Python conversion of the **Challenge 2.2 — Graphene Force-Field Discovery** workstation for 50-frame HAADF-STEM Si-doped graphene (`3DStack13-1`, Kalinin, Dyck, Jesse & Ziatdinov, *Science Advances* 7, eabd5084, 2021).
+
+## Reference data (MACE-MP-0 runs and STEM measurements)
+
+The app and this package compare their results with separate MACE-MP-0 reference runs and STEM measurements on the same dataset. Their exports live in `src/data/reference/` and are refreshed with:
+
+```bash
+scripts/sync_reference_data.sh [path-to-reference-runs]
+```
+
+`graphene_lab/reference_data.py` reads them; `graphene_lab/benchmarks.py` sets each derived quantity next to DFT, the MACE-MP-0 law or the measured STEM interval and judges it by a stated tolerance (no scores). The defect engine's C–C and Si–C pairs use the MACE-MP-0 Morse fit; it remains a surrogate, and real MACE is used only through `atomic_mcp_server.py` with `mace-torch` installed.
 
 ## Package Layout
 
@@ -20,8 +30,9 @@ python/
 │   ├── neural_potential.py         # Behler-Parrinello G^2 + G^4 MLP [14->20->12->1] force matching
 │   ├── langevin_md.py              # BAOAB NVT Langevin MD + MSD + VACF + Hann VDOS + Lindemann
 │   ├── si_dynamics.py              # Hungarian Si tracking + Kramers migration barrier
-│   ├── mace_defect_engine.py       # All-frame 6-class Si taxonomy, ROI bounding boxes & MACE cluster z-relaxation
-│   ├── benchmarks.py               # Isolated analytical vs. partial k/N LLM+MACE-MCP benchmarks
+│   ├── mace_defect_engine.py       # All-frame 6-class Si taxonomy, ROI boxes & MACE-fitted Morse surrogate z-relaxation
+│   ├── benchmarks.py               # Reference comparison vs. DFT / MACE-MP-0 / measured STEM, fixed tolerances
+│   ├── reference_data.py           # Loader for src/data/reference/ (MACE-MP-0 reference-run exports)
 │   ├── llm_provider.py             # Provider-independent BYO-LLM client (Gemini, OpenAI-compatible, Anthropic, Ollama)
 │   └── server.py                   # Python HTTP/SSE backend mirroring /api/* endpoints
 └── tests/

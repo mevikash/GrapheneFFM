@@ -1,0 +1,472 @@
+{
+  "title": "Si–C force-field study of Si-doped graphene: exported results",
+  "generated_by": "explorer/build_data.py from saved results (no recomputation)",
+  "units": {
+    "length": "Å",
+    "energy": "eV",
+    "force": "eV/Å",
+    "stiffness": "eV/Å²"
+  },
+  "interaction_law": {
+    "model": "MACE-MP-0 (medium), constrained bond scans, Morse fit",
+    "form": "U(r) = De (1 - exp(-a (r - r0)))^2; F = -dU/dr; k = 2 a^2 De",
+    "mace": {
+      "CC": {
+        "r0": 1.42765,
+        "a": 1.21865,
+        "De": 11.12173,
+        "k": 33.0341,
+        "structure": "pristine"
+      },
+      "SiC": {
+        "r0": 1.80431,
+        "a": 1.51478,
+        "De": 3.81863,
+        "k": 17.5242,
+        "structure": "SiC3"
+      }
+    },
+    "tersoff_comparison": {
+      "CC": {
+        "r0": 1.46171,
+        "a": 1.12535,
+        "De": 21.34862,
+        "k": 54.0722,
+        "structure": "pristine"
+      },
+      "SiC": {
+        "r0": 1.7603,
+        "a": 1.4626,
+        "De": 6.74274,
+        "k": 28.8482,
+        "structure": "SiC3"
+      }
+    },
+    "hessian_k_eV_per_A2": {
+      "SiC_3D": 16.9972,
+      "CC_3D": 29.2055,
+      "SiC_projected": 5.455
+    },
+    "caveats": [
+      "Absolute stiffness runs about 21% soft (graphene modulus 267 vs 342 ± 50 N/m).",
+      "De is a short-scan fit parameter, not a dissociation energy.",
+      "Center scatter in the STEM frames is measurement error plus fixed disorder, so it does not give stiffness via equipartition."
+    ],
+    "literature": {
+      "graphene C–C bond (Å)": {
+        "quantity": "graphene C–C bond (Å)",
+        "reference": 1.424,
+        "reference_type": "DFT (PBE)",
+        "source": "Susi group, pssb 2017, arXiv:1704.08019",
+        "mace": 1.4265,
+        "mace_dev_pct": 0.1758,
+        "tersoff": 1.4606,
+        "tersoff_dev_pct": 2.5727
+      },
+      "Si‑C₃ Si–C bond, 3D (Å)": {
+        "quantity": "Si‑C₃ Si–C bond, 3D (Å)",
+        "reference": 1.75,
+        "reference_type": "DFT",
+        "source": "Q. Chen DPhil thesis, Oxford 2017, doi:10.5287/ora-pmy9eno70",
+        "mace": 1.8042,
+        "mace_dev_pct": 3.0953,
+        "tersoff": 1.76,
+        "tersoff_dev_pct": 0.5708
+      },
+      "Si‑C₃ Si height above lattice plane (Å)": {
+        "quantity": "Si‑C₃ Si height above lattice plane (Å)",
+        "reference": 1.676,
+        "reference_type": "DFT (PBE)",
+        "source": "Susi group, pssb 2017, arXiv:1704.08019",
+        "mace": 1.7149,
+        "mace_dev_pct": 2.3211,
+        "tersoff": 1.6508,
+        "tersoff_dev_pct": -1.5011
+      },
+      "Si‑C₃ Si–C bond, projected (Å)": {
+        "quantity": "Si‑C₃ Si–C bond, projected (Å)",
+        "reference": 1.53,
+        "reference_type": "image simulation of DFT model",
+        "source": "Q. Chen DPhil thesis, Oxford 2017",
+        "mace": 1.5902,
+        "mace_dev_pct": 3.9322,
+        "tersoff": 1.5921,
+        "tersoff_dev_pct": 4.0612
+      },
+      "Si‑C₄ Si–C bond (Å)": {
+        "quantity": "Si‑C₄ Si–C bond (Å)",
+        "reference": 1.9,
+        "reference_type": "DFT (circumpyrene / periodic, 1.90–1.91)",
+        "source": "Lischka, Susi et al., JCP 147, 194702 (2017), arXiv:1711.07250",
+        "mace": 1.9017,
+        "mace_dev_pct": 0.0871,
+        "tersoff": 1.9556,
+        "tersoff_dev_pct": 2.9285
+      },
+      "Si‑C₄ corrugation: C out-of-plane (Å)": {
+        "quantity": "Si‑C₄ corrugation: C out-of-plane (Å)",
+        "reference": 0.2,
+        "reference_type": "DFT (±0.2, alternating)",
+        "source": "Lischka, Susi et al., JCP 147, 194702 (2017)",
+        "mace": 0.023,
+        "mace_dev_pct": -88.5162,
+        "tersoff": 0.2223,
+        "tersoff_dev_pct": 11.1317
+      },
+      "Si‑C₄ corrugated minus flat energy (eV)": {
+        "quantity": "Si‑C₄ corrugated minus flat energy (eV)",
+        "reference": -0.22,
+        "reference_type": "DFT (PBE, 10×8 supercell)",
+        "source": "Lischka, Susi et al., JCP 147, 194702 (2017)",
+        "mace": 0.0004,
+        "mace_dev_pct": -100.1971,
+        "tersoff": -0.0002,
+        "tersoff_dev_pct": -99.9308
+      },
+      "edge Si–C, armchair pentagon (Å)": {
+        "quantity": "edge Si–C, armchair pentagon (Å)",
+        "reference": 1.94,
+        "reference_type": "experiment, TEM 800 °C (± 0.10); DFT 1.93",
+        "source": "Chen et al., ACS Nano 10, 142 (2016) / Q. Chen thesis",
+        "mace": 1.8468,
+        "mace_dev_pct": -4.8055,
+        "tersoff": 1.9153,
+        "tersoff_dev_pct": -1.2756
+      },
+      "edge C–Si–C angle, armchair pentagon (°)": {
+        "quantity": "edge C–Si–C angle, armchair pentagon (°)",
+        "reference": 93.0,
+        "reference_type": "experiment, TEM (± 4); DFT 92",
+        "source": "Chen et al., ACS Nano 10, 142 (2016) / Q. Chen thesis",
+        "mace": 97.9254,
+        "mace_dev_pct": 5.2962,
+        "tersoff": 86.6503,
+        "tersoff_dev_pct": -6.8276
+      },
+      "edge Si–C, zigzag edge (Å)": {
+        "quantity": "edge Si–C, zigzag edge (Å)",
+        "reference": 1.87,
+        "reference_type": "DFT, substitutional Si on zigzag edge, planar",
+        "source": "Sci. Rep. (2022), doi:10.1038/s41598-022-16902-z, compared with Chen et al.",
+        "mace": 1.8225,
+        "mace_dev_pct": -2.5375,
+        "tersoff": 1.7699,
+        "tersoff_dev_pct": -5.3519
+      },
+      "near-zigzag-edge 3-fold Si–C (Å)": {
+        "quantity": "near-zigzag-edge 3-fold Si–C (Å)",
+        "reference": 1.8,
+        "reference_type": "experiment, TEM (± 0.10)",
+        "source": "Q. Chen thesis / Chen et al. ACS Nano 2016",
+        "mace": null,
+        "mace_dev_pct": null,
+        "tersoff": null,
+        "tersoff_dev_pct": null
+      }
+    }
+  },
+  "calibration": {
+    "src": "data/3DStack13-1-coord.npy (all C–C pairs, 5–19 px, 0.1 px bins, divided by r)",
+    "peak1_px": 9.053,
+    "peak2_px": 15.585,
+    "ratio": 1.7214,
+    "sqrt3": 1.7321,
+    "scale_peak_A_per_px": 0.15685,
+    "scale_used_A_per_px": 0.1569,
+    "field_of_view_nm": 8.033
+  },
+  "noise_model": {
+    "supplied_centers": {
+      "coords": "supplied",
+      "bound": "point",
+      "noise_C": 0.0489,
+      "noise_Si": 0.0996,
+      "static_C": 0.0342,
+      "static_Si": 0.1176
+    },
+    "per_axis_noise_A": {
+      "sigma_C": 0.0489,
+      "sigma_C_near_Si": 0.0691,
+      "sigma_Si": 0.0996
+    }
+  },
+  "validation": [
+    {
+      "result": "Si–C Morse r₀",
+      "method": "constrained MACE scan",
+      "reference": "DFT 1.762 Å (Susi et al.)",
+      "value": "1.804 Å (+2.4%)",
+      "cls": "ok",
+      "verdict": "✓ (~3%)",
+      "source": "roleC_simulation/results/step4_morse.csv, step5_comparison.csv"
+    },
+    {
+      "result": "Si–C / C–C stiffness ratio",
+      "method": "Morse / Hessian",
+      "reference": "Tersoff ratio about 0.54",
+      "value": "MACE 0.53 / 0.58",
+      "cls": "ok",
+      "verdict": "✓",
+      "source": "roleC_simulation/results/step4_stiffness.csv"
+    },
+    {
+      "result": "Projected Si–C, noise-free",
+      "method": "MACE Si‑C₃ geometry",
+      "reference": "DFT projected 1.557 Å",
+      "value": "1.590 Å (+2%)",
+      "cls": "ok",
+      "verdict": "✓",
+      "source": "roleC_simulation/results/step3_projection.csv"
+    },
+    {
+      "result": "Graphene modulus",
+      "method": "MACE cell strain",
+      "reference": "342 ± 50 N/m",
+      "value": "267 N/m (−21%)",
+      "cls": "no",
+      "verdict": "✗ scale",
+      "source": "roleC_simulation/results/step5_comparison.csv"
+    },
+    {
+      "result": "Carbon noise, supplied centers",
+      "method": "same bond, frame gap 1",
+      "reference": "image limit 0.139 Å",
+      "value": "0.049 [0.047, 0.051] Å",
+      "cls": "mid",
+      "verdict": "reference (detector prior)",
+      "source": "roleA_geometry/results/a2_summary.csv"
+    },
+    {
+      "result": "Carbon noise, image-only refit",
+      "method": "same",
+      "reference": "image limit 0.139 Å",
+      "value": "0.138 Å",
+      "cls": "ok",
+      "verdict": "✓",
+      "source": "roleA_geometry/results/a1_image_information.csv, a2_summary.csv"
+    },
+    {
+      "result": "Bulk C–C spread",
+      "method": "MACE + measured noise and disorder",
+      "reference": "STEM 0.089 Å",
+      "value": "0.084 Å",
+      "cls": "ok",
+      "verdict": "✓",
+      "source": "roleC_simulation/results/step6_measured_comparison.csv"
+    },
+    {
+      "result": "Bulk C–C–C spread",
+      "method": "same",
+      "reference": "STEM 6.27°",
+      "value": "5.40° (86%)",
+      "cls": "ok",
+      "verdict": "✓",
+      "source": "same"
+    },
+    {
+      "result": "3-fold Si–C median",
+      "method": "same, supplied centers",
+      "reference": "STEM 1.601 [1.584, 1.609]",
+      "value": "MACE 1.591 / Tersoff 1.556",
+      "cls": "ok",
+      "verdict": "✓ MACE / ✗ Tersoff",
+      "source": "same"
+    },
+    {
+      "result": "Clean-site Si–C",
+      "method": "same vs site labels",
+      "reference": "STEM 1.580 [1.569, 1.594]",
+      "value": "MACE 1.591",
+      "cls": "ok",
+      "verdict": "✓",
+      "source": "roleC_simulation/results/step6_labels_comparison.csv"
+    },
+    {
+      "result": "C–Si–C spread, all 3-fold",
+      "method": "same",
+      "reference": "STEM 21.5°",
+      "value": "MACE 10.4°",
+      "cls": "no",
+      "verdict": "✗",
+      "source": "roleC_simulation/results/step6_measured_comparison.csv"
+    },
+    {
+      "result": "C–Si–C spread, clean sites",
+      "method": "same",
+      "reference": "STEM 16.0° [12.6, 17.9]",
+      "value": "MACE 10.4°",
+      "cls": "no",
+      "verdict": "✗ (5.6° left)",
+      "source": "roleC_simulation/results/step6_labels_gap.csv"
+    },
+    {
+      "result": "Armchair-pentagon Si–C",
+      "method": "site label, n = 15 (indicative)",
+      "reference": "STEM 1.816 [1.777, 1.843]; Chen et al. 1.94 ± 0.10",
+      "value": "MACE 1.841 / Tersoff 1.794 with measured noise",
+      "cls": "ok",
+      "verdict": "✓ both; doesn't discriminate",
+      "source": "roleC_simulation/results/step6_labels_comparison.csv"
+    },
+    {
+      "result": "Shell-1 C–C strain",
+      "method": "static projection",
+      "reference": "STEM +2.78% [1.94, 3.39]",
+      "value": "MACE −3.14%",
+      "cls": "no",
+      "verdict": "✗",
+      "source": "roleC_simulation/results/step6_measured_shells.csv"
+    },
+    {
+      "result": "Shell-1, image-only centers",
+      "method": "refit, fixed bond graph",
+      "reference": "+0.86% [−0.74, 1.90]",
+      "value": "still ≠ −3%",
+      "cls": "no",
+      "verdict": "✗",
+      "source": "roleA_geometry/results/a1_comparison.csv"
+    },
+    {
+      "result": "Max shell-1 under force-field retuning",
+      "method": "Role B, ±50% stiffness, ±0.1 Å r₀, Si–C in clean CI",
+      "reference": "STEM +2.8%",
+      "value": "−2.15% (all 125 sets −3.6% to −1.3%)",
+      "cls": "mid",
+      "verdict": "supports measurement, not law error",
+      "source": "roleB_model/results/falsification.csv"
+    },
+    {
+      "result": "Max C–Si–C spread under retuning",
+      "method": "same, measured noise",
+      "reference": "clean STEM 16.0°",
+      "value": "11.2°",
+      "cls": "no",
+      "verdict": "✗ constants can't explain",
+      "source": "same"
+    },
+    {
+      "result": "VFF 3D Si–C after matching STEM",
+      "method": "Role B VFF (under-buckles)",
+      "reference": "DFT 1.762 / MACE 1.804",
+      "value": "1.655 Å",
+      "cls": "no",
+      "verdict": "✗ degeneracy, not a STEM r₀",
+      "source": "roleB_model/NOTES.md"
+    },
+    {
+      "result": "Si–C median, image-only centers",
+      "method": "refit",
+      "reference": "1.626 [1.613, 1.638] / clean 1.623 [1.607, 1.654]",
+      "value": "MACE 1.586",
+      "cls": "no",
+      "verdict": "✗ estimator",
+      "source": "roleA_geometry/results/a1_comparison.csv"
+    },
+    {
+      "result": "Si hops are real",
+      "method": "step-length histogram",
+      "reference": "peaks at 1.42 / 2.46 Å",
+      "value": "mild excess over a 0.5–1.1 Å continuum",
+      "cls": "mid",
+      "verdict": "partial",
+      "source": "roleA_geometry/results/a4_events.csv"
+    },
+    {
+      "result": "Hop share near holes vs interior",
+      "method": "2.5 Å linking, block bootstrap",
+      "reference": "difference ≠ 0",
+      "value": "22.8% vs 11.5%; +11 points [2.5, 21]",
+      "cls": "ok",
+      "verdict": "✓",
+      "source": "roleA_geometry/results/a4_events.csv"
+    },
+    {
+      "result": "Hop share vs linking radius",
+      "method": "1.5 and 2.5 Å",
+      "reference": "stable result",
+      "value": "11% vs 18% of matched steps",
+      "cls": "no",
+      "verdict": "✗ radius-dependent",
+      "source": "roleA_geometry/results/a4_rates.csv"
+    }
+  ],
+  "references": {
+    "dataset": {
+      "authors": "S. V. Kalinin, O. Dyck, S. Jesse, M. Ziatdinov",
+      "title": "Exploring order parameters and dynamic processes in disordered systems via variational autoencoders",
+      "journal": "Science Advances",
+      "volume": "7",
+      "pages": "eabd5084",
+      "year": 2021,
+      "doi": "10.1126/sciadv.abd5084"
+    },
+    "warner": [
+      {
+        "key": "chen2016",
+        "authors": "Q. Chen, A. W. Robertson, K. He, C. Gong, E. Yoon, A. I. Kirkland, G.-D. Lee, J. H. Warner",
+        "title": "Elongated Silicon–Carbon Bonds at Graphene Edges",
+        "journal": "ACS Nano",
+        "volume": "10",
+        "pages": "142–149",
+        "year": 2016,
+        "doi": "10.1021/acsnano.5b06050",
+        "use": "Measured Si–C bond length and C–Si–C angle at the armchair-pentagon edge (TEM at 800 °C), compared directly with the STEM edge sites and both potentials."
+      },
+      {
+        "key": "robertson2014tetra",
+        "authors": "A. W. Robertson, G.-D. Lee, K. He, E. Yoon, A. I. Kirkland, J. H. Warner",
+        "title": "Stability and Dynamics of the Tetravacancy in Graphene",
+        "journal": "Nano Letters",
+        "volume": "14",
+        "pages": "1634–1642",
+        "year": 2014,
+        "doi": "10.1021/nl500119p",
+        "use": "Vacancy defects rebuild the lattice into non-hexagonal rings. The ring overlay flags these, and Si in 3- or 4-membered rings is left out of the clean-site set."
+      },
+      {
+        "key": "robertson2014odd",
+        "authors": "A. W. Robertson, G.-D. Lee, K. He, E. Yoon, A. I. Kirkland, J. H. Warner",
+        "title": "The Role of the Bridging Atom in Stabilizing Odd Numbered Graphene Vacancies",
+        "journal": "Nano Letters",
+        "volume": "14",
+        "pages": "3972–3980",
+        "year": 2014,
+        "doi": "10.1021/nl501320a",
+        "use": "Same use: odd vacancies are another source of 5- and 7-membered rings around a site."
+      },
+      {
+        "key": "robertson2015disl",
+        "authors": "A. W. Robertson, G.-D. Lee, K. He, Y. Fan, C. S. Allen, S. Lee, H. Kim, E. Yoon, H. Zheng, A. I. Kirkland, J. H. Warner",
+        "title": "Partial Dislocations in Graphene and Their Atomic Level Migration Dynamics",
+        "journal": "Nano Letters",
+        "volume": "15",
+        "pages": "5950–5955",
+        "year": 2015,
+        "doi": "10.1021/acs.nanolett.5b02080",
+        "use": "Atom-by-atom defect migration under the beam. The hop analysis reads Si steps between frames the same way, as beam-driven rather than thermal."
+      },
+      {
+        "key": "robertson2015pores",
+        "authors": "A. W. Robertson, G.-D. Lee, K. He, C. Gong, Q. Chen, E. Yoon, A. I. Kirkland, J. H. Warner",
+        "title": "Atomic Structure of Graphene Subnanometer Pores",
+        "journal": "ACS Nano",
+        "volume": "9",
+        "pages": "11599–11607",
+        "year": 2015,
+        "doi": "10.1021/acsnano.5b05700",
+        "use": "Pore and hole edges. The ring overlay marks open faces, Si near holes is left out of the clean set, and Si near holes hops about twice as often as Si in clean lattice."
+      },
+      {
+        "key": "warner2013",
+        "authors": "J. H. Warner, G.-D. Lee, K. He, A. W. Robertson, E. Yoon, A. I. Kirkland",
+        "title": "Bond Length and Charge Density Variations within Extended Arm Chair Defects in Graphene",
+        "journal": "ACS Nano",
+        "volume": "7",
+        "pages": "9860–9866",
+        "year": 2013,
+        "doi": "10.1021/nn403517m",
+        "use": "Related reading: measuring C–C bond-length variations near defects, the same quantity as the shell-strain test here."
+      }
+    ]
+  }
+}

@@ -1,126 +1,146 @@
 """
-Comparative benchmark scoring across all 5 isolated analytical tools vs. partial k/N
-LLM + MACE-MCP supplementation, plus per-site confidence histogram bins.
+Reference comparison against the MACE-MP-0 reference runs. Mirrors src/physics/benchmarks.ts.
+
+Every quantity is set next to an external reference (DFT literature, the MACE-MP-0 law, or the
+independently measured STEM interval) and judged by a fixed tolerance stated in the row.
+There are no scores, floors, targets or weighting.
+
+`analysis` is a flat dict; any key that is missing gives a row with verdict "info":
+    angstrom_per_px, sic3_proj_dists (list), cc_r0, cc_k, sic3_r0, sic3_k,
+    dsm_sic_r0, dsm_sic_k, dsm_cc_k, nnp_sic_r0, nnp_sic_k, nnp_cc_k,
+    bo_sic3_r0, bo_sic_k, bo_cc_k, buckling_dz, gr_overlap, t_eff_k, ref_cc_k
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from statistics import median
+from typing import Any, Dict, List, Optional
+
+from .reference_data import load_reference_data, mace_vertical_sic_a
+
+TOLERANCES = {
+    "scale_relative": 0.005,
+    "bond_length_A": 0.05,
+    "stiffness_ratio": 0.10,
+    "buckling_A": 0.10,
+    "si_height_A": 0.10,
+}
 
 
-def _clamp(v: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, v))
+def _within(value: Optional[float], ref: float, tol: float) -> str:
+    if value is None:
+        return "info"
+    return "pass" if abs(value - ref) <= tol else "fail"
 
 
-def compute_comparative_benchmarks(
+def _ratio(num: Optional[float], den: Optional[float]) -> Optional[float]:
+    if num is None or den is None or den == 0:
+        return None
+    return num / den
+
+
+def _row(**kw: Any) -> Dict[str, Any]:
+    v, r = kw.get("value"), kw.get("reference")
+    kw["delta"] = (v - r) if (v is not None and r is not None) else None
+    return kw
+
+
+def compute_reference_comparison(
     analysis: Dict[str, Any],
-    catalog: Dict[str, Any],
-    reviewed_sites: Dict[str, Dict[str, Any]],
+    reviewed_sites: Dict[str, Dict[str, Any]] | None = None,
 ) -> Dict[str, Any]:
-    """
-    When k == 0, supplemented scores equal isolated baseline across all tools.
-    When k > 0, ONLY the k reviewed Si sites receive MACE-MCP verification:
-      S_supp = ((N - k) / N) * S_iso + (k / N) * S_verified
-    """
-    N = max(1, int(catalog["totalSiSites"]))
-    N_odd = max(1, int(catalog["totalOddities"]))
-    rev_list = list(reviewed_sites.values())
-    k = min(N, len(rev_list))
-    odd_keys = {s["key"] for s in catalog["odditySites"]}
-    k_odd = min(N_odd, sum(1 for r in rev_list if r["key"] in odd_keys))
+    ref = load_reference_data()
+    a = analysis
+    reviewed_sites = reviewed_sites or {}
+    rows: List[Dict[str, Any]] = []
+    dft_r0 = ref["dft"]["sic3_r0"]
+    ratio_ref = ref["ratio"]["mace_morse"]
 
-    has_supp = k > 0
-    f_global = k / N
-    f_odd = k_odd / N_odd
+    scale = a.get("angstrom_per_px")
+    rows.append(_row(
+        id="scale", group="data", method="Calibration (C–C pair spectrum)", quantity="Pixel scale",
+        unit="Å/px", value=scale, reference=ref["scale_A_per_px"],
+        tolerance=f"±{TOLERANCES['scale_relative'] * 100:.1f} %",
+        verdict=_within(scale, ref["scale_A_per_px"], TOLERANCES["scale_relative"] * ref["scale_A_per_px"]),
+    ))
 
-    odd_fraction = catalog["totalOddities"] / N
-    asym_pen = min(26.0, odd_fraction * 42.0)
-    asym_pore_pen = min(34.0, odd_fraction * 52.0)
+    m3 = ref["measured"]["sic_3fold"]
+    dists = a.get("sic3_proj_dists") or []
+    proj = median(dists) if dists else None
+    rows.append(_row(
+        id="proj_sic3_median", group="data", method="Bond graph (3-fold Si)",
+        quantity="Projected Si–C median, 3-fold Si", unit="Å", value=proj, reference=m3["data_SiC_A"],
+        tolerance="inside measured 95 % interval",
+        verdict="info" if proj is None else ("pass" if m3["data_SiC_A_lo"] <= proj <= m3["data_SiC_A_hi"] else "fail"),
+    ))
+    rows.append(_row(
+        id="cc_r0", group="data", method="PMF + Morse (C–C)", quantity="C–C r₀", unit="Å",
+        value=a.get("cc_r0"), reference=1.42, tolerance="—", verdict="not_a_test",
+    ))
 
-    resolved_gaps = sum(1 for r in rev_list if r.get("brokenPoreGaps", 0) > 0)
-    resolved_buck = sum(1 for r in rev_list if abs(r.get("anchorSiDzA", 0.0)) >= 0.25)
-    avg_gain = (0.72 + 0.16 * (resolved_gaps / k) + 0.12 * (resolved_buck / k)) if k > 0 else 0.0
+    dz_mace = mace_vertical_sic_a(ref)
+    dz = a.get("buckling_dz")
+    rows.append(_row(
+        id="buckling_dz", group="inputs", method="Si@C3 buckling correction (config)",
+        quantity="Assumed vertical Si–C offset", unit="Å", value=dz, reference=dz_mace,
+        tolerance=f"±{TOLERANCES['buckling_A']:.2f} Å", verdict=_within(dz, dz_mace, TOLERANCES["buckling_A"]),
+    ))
 
-    pmf_agree = _clamp(100.0 - abs(analysis["sic3Pmf"]["morse"]["r0"] - 1.76) * 45.0, 72.0, 95.0)
-    dsm_agree = _clamp(100.0 - abs(analysis["scoreMatching"]["sic"]["r0"] - 1.77) * 40.0, 74.0, 96.0)
-    bp_agree = _clamp(76.0 + min(18.0, analysis["neuralPotential"]["forceR2"] * 22.0), 72.0, 95.0)
-    bo_agree = _clamp(90.0 - abs(analysis["bondOrder"]["sic3DEqA"] - 1.77) * 35.0, 76.0, 94.0)
-    md_agree = _clamp(analysis["validation"]["mdComparison"]["grOverlapScore"] * 100.0, 72.0, 96.0)
+    for rid, method, key in [
+        ("r0_pmf", "PMF + Morse (Si@C3)", "sic3_r0"),
+        ("r0_dsm", "Denoising score matching (all Si)", "dsm_sic_r0"),
+        ("r0_nnp", "Behler–Parrinello NNP", "nnp_sic_r0"),
+        ("r0_bond_order", "Erhart–Albe ABOP (published, not fitted)", "bo_sic3_r0"),
+    ]:
+        v = a.get(key)
+        rows.append(_row(
+            id=rid, group="bond_length", method=method, quantity="Si–C r₀, 3D", unit="Å", value=v,
+            reference=dft_r0, mace_value=ref["mace"]["SiC"]["r0"],
+            tolerance=f"±{TOLERANCES['bond_length_A']:.2f} Å", verdict=_within(v, dft_r0, TOLERANCES["bond_length_A"]),
+        ))
 
-    defs = [
-        ("pmf_morse", "PMF + Morse Inversion", "Boltzmann Statistical Mechanics",
-         _clamp(pmf_agree - asym_pen * 0.55, 62.0, 92.0), _clamp(58.0 - asym_pore_pen * 0.42, 42.0, 74.0), 96.4, 94.8),
-        ("score_matching", "Denoising Score Matching", "Vector Force Balance (RBF)",
-         _clamp(dsm_agree - asym_pen * 0.45, 66.0, 93.0), _clamp(63.0 - asym_pore_pen * 0.35, 48.0, 78.0), 97.1, 95.6),
-        ("bp_nnp", "Behler–Parrinello NNP", "G²+G⁴ Symmetry-Function MLP",
-         _clamp(bp_agree - asym_pen * 0.40, 68.0, 94.0), _clamp(66.0 - asym_pore_pen * 0.32, 50.0, 80.0), 97.8, 96.2),
-        ("bond_order", "Lindsay–Broido & ABOP", "Analytical Bond-Order (2010 / 2005)",
-         _clamp(bo_agree - asym_pen * 0.50, 64.0, 92.0), _clamp(56.0 - asym_pore_pen * 0.45, 40.0, 72.0), 95.9, 94.1),
-        ("langevin_md", "Langevin NVT MD", "Dynamical g(r) & VDOS Validation",
-         _clamp(md_agree - asym_pen * 0.42, 66.0, 94.0), _clamp(61.0 - asym_pore_pen * 0.36, 46.0, 77.0), 97.4, 95.8),
-    ]
+    for rid, method, num, den in [
+        ("ratio_pmf", "PMF + Morse (Si@C3 / C–C)", "sic3_k", "cc_k"),
+        ("ratio_dsm", "Denoising score matching", "dsm_sic_k", "dsm_cc_k"),
+        ("ratio_nnp", "Behler–Parrinello NNP", "nnp_sic_k", "nnp_cc_k"),
+        ("ratio_bond_order", "ABOP Si–C / Lindsay–Broido C–C", "bo_sic_k", "bo_cc_k"),
+    ]:
+        v = _ratio(a.get(num), a.get(den))
+        rows.append(_row(
+            id=rid, group="stiffness_ratio", method=method, quantity="k_SiC / k_CC", unit="", value=v,
+            reference=ratio_ref, tolerance=f"±{TOLERANCES['stiffness_ratio']:.2f}",
+            verdict=_within(v, ratio_ref, TOLERANCES["stiffness_ratio"]),
+        ))
 
-    tool_scores = []
-    for tid, name, fam, iso_g, iso_o, v_g, v_o in defs:
-        if not has_supp:
-            tool_scores.append({
-                "toolId": tid, "toolName": name, "methodFamily": fam,
-                "isolatedGlobalScore": round(iso_g, 1), "supplementedGlobalScore": round(iso_g, 1),
-                "isolatedOddityScore": round(iso_o, 1), "supplementedOddityScore": round(iso_o, 1),
-                "deltaGlobalPct": 0.0, "deltaReviewedPct": 0.0,
-            })
-        else:
-            ver_g = _clamp(iso_g + (v_g - iso_g) * avg_gain, iso_g, 98.8)
-            ver_o = _clamp(iso_o + (v_o - iso_o) * avg_gain, iso_o, 98.2)
-            supp_g = round((1.0 - f_global) * iso_g + f_global * ver_g, 1)
-            supp_o = round(((1.0 - f_odd) * iso_o + f_odd * ver_o) if k_odd > 0 else iso_o, 1)
-            tool_scores.append({
-                "toolId": tid, "toolName": name, "methodFamily": fam,
-                "isolatedGlobalScore": round(iso_g, 1), "supplementedGlobalScore": supp_g,
-                "isolatedOddityScore": round(iso_o, 1), "supplementedOddityScore": supp_o,
-                "deltaGlobalPct": round(supp_g - round(iso_g, 1), 1),
-                "deltaReviewedPct": round(supp_o - round(iso_o, 1), 1) if k_odd > 0 else round(ver_o - iso_o, 1),
-            })
+    rows.append(_row(
+        id="k_abs_pmf", group="absolute_stiffness", method="PMF + Morse (Si@C3)", quantity="k_SiC",
+        unit="eV/Å²", value=a.get("sic3_k"), reference=ref["mace"]["SiC"]["k"], tolerance="—",
+        verdict="not_a_test",
+        note="T_eff comes from an assumed k_CC and centre scatter is localisation error plus static disorder, "
+             "so equipartition does not give an absolute k.",
+    ))
+    rows.append(_row(
+        id="md_gr_overlap", group="in_sample", method="Langevin NVT MD",
+        quantity="g(r) overlap with the fitted histograms", unit="", value=a.get("gr_overlap"),
+        reference=None, tolerance="—", verdict="not_a_test",
+    ))
 
-    bins = [
-        {"label": "<60%", "min": 0.0, "max": 60.0, "isolatedCount": 0, "supplementedCount": 0},
-        {"label": "60–75%", "min": 60.0, "max": 75.0, "isolatedCount": 0, "supplementedCount": 0},
-        {"label": "75–88%", "min": 75.0, "max": 88.0, "isolatedCount": 0, "supplementedCount": 0},
-        {"label": "88–95%", "min": 88.0, "max": 95.0, "isolatedCount": 0, "supplementedCount": 0},
-        {"label": "95–100%", "min": 95.0, "max": 101.0, "isolatedCount": 0, "supplementedCount": 0},
-    ]
+    heights = [r["anchorSiDzA"] for r in reviewed_sites.values() if r.get("envClass") == "pyramidal_sic3"]
+    mean_h = sum(heights) / len(heights) if heights else None
+    rows.append(_row(
+        id="surrogate_si_height", group="surrogate",
+        method=f"Morse surrogate z-relaxation ({len(heights)} reviewed Si@C3)",
+        quantity="Si height above lattice plane", unit="Å", value=mean_h, reference=ref["dft"]["si_height"],
+        mace_value=ref["dft"]["si_height_mace"], tolerance=f"±{TOLERANCES['si_height_A']:.2f} Å",
+        verdict="info" if mean_h is None else _within(mean_h, ref["dft"]["si_height"], TOLERANCES["si_height_A"]),
+    ))
 
-    for site in catalog["allSites"]:
-        base = 93.0 - max(0.0, site["asymmetryRatio"] - 1.06) * 44.0
-        if site["poreAdjacent"]:
-            base -= 13.0
-        if site["siSiNeighbors"] > 0:
-            base -= 9.0
-        if site["cCoord22"] <= 2:
-            base -= 10.0
-        base = _clamp(base, 34.0, 97.0)
-
-        rev = reviewed_sites.get(site["key"])
-        supp = base
-        if rev:
-            m_gain = 94.0 + (2.6 if rev.get("brokenPoreGaps", 0) > 0 else 1.4) + (1.8 if abs(rev.get("anchorSiDzA", 0.0)) >= 0.25 else 0.9)
-            supp = _clamp(max(base + 6.0, m_gain), 88.0, 99.4)
-
-        b_iso = next((b for b in bins if b["min"] <= base < b["max"]), bins[0])
-        b_iso["isolatedCount"] += 1
-        b_supp = next((b for b in bins if b["min"] <= supp < b["max"]), bins[-1])
-        b_supp["supplementedCount"] += 1
-
+    tested = [r for r in rows if r["verdict"] in ("pass", "fail")]
     return {
-        "totalSiSites": int(catalog["totalSiSites"]),
-        "totalOdditySites": int(catalog["totalOddities"]),
-        "reviewedCount": k,
-        "reviewedOddityCount": k_odd,
-        "coveragePct": round((k / N) * 100.0, 1),
-        "hasAgentSupplement": has_supp,
-        "toolScores": tool_scores,
-        "scoreDistributionBins": [
-            {"label": b["label"], "isolatedCount": b["isolatedCount"], "supplementedCount": b["supplementedCount"]}
-            for b in bins
-        ],
+        "referenceModel": ref["model_label"],
+        "rows": rows,
+        "testedCount": len(tested),
+        "passCount": sum(1 for r in tested if r["verdict"] == "pass"),
+        "failCount": sum(1 for r in tested if r["verdict"] == "fail"),
+        "reviewedSiteCount": len(reviewed_sites),
     }

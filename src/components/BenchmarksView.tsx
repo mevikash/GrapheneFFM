@@ -29,10 +29,11 @@ import {
   buildTracesJson,
 } from '../physics/exportCode';
 import type { MultiFrameOddityCatalog } from '../physics/maceDefectEngine';
+import { ReferenceComparisonSection } from './ReferenceComparisonSection';
 import type {
   AgentRunRecord,
   AgentSiteReview,
-  BenchmarkComparisonResult,
+  ReferenceComparisonResult,
   DefectBoundingBox,
   FullAnalysisResult,
 } from '../physics/types';
@@ -43,7 +44,7 @@ interface BenchmarksViewProps {
   boundingBoxes: DefectBoundingBox[];
   reviewedSites: Record<string, AgentSiteReview>;
   agentRuns: AgentRunRecord[];
-  benchmarks: BenchmarkComparisonResult;
+  benchmarks: ReferenceComparisonResult;
   onDownloadTextFile: (filename: string, content: string, mime: string) => void;
 }
 
@@ -87,7 +88,6 @@ export function BenchmarksView({
   onDownloadTextFile,
 }: BenchmarksViewProps) {
   const [selectedFileId, setSelectedFileId] = useState<string>('summary_script.py');
-  const [scoreMetricMode, setScoreMetricMode] = useState<'global' | 'oddity'>('global');
   const [copied, setCopied] = useState(false);
 
   const { validation } = analysis;
@@ -133,371 +133,21 @@ export function BenchmarksView({
   };
 
   const passCount = checks.filter((c) => c.status === 'pass').length;
-  const maxBinCount = Math.max(
-    1,
-    ...benchmarks.scoreDistributionBins.map((b) => Math.max(b.isolatedCount, b.supplementedCount))
-  );
 
   return (
     <div className="flex flex-col gap-10">
-      {/* Comparative Benchmark Histogram: Isolated Analytical Tools vs. Partial k/N LLM+MACE Supplement */}
-      <section className="border-t border-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
-                Comparative Benchmark Histogram · Isolated Tools vs. LLM + MACE-MCP Supplement
-              </h2>
-            </div>
-            <p className="mt-0.5 text-[11px] text-slate-600">
-              {benchmarks.hasAgentSupplement ? (
-                <>
-                  Partial MACE-MCP supplement active on{' '}
-                  <strong className="font-mono text-sky-700">
-                    {benchmarks.reviewedCount} / {benchmarks.totalSiSites}
-                  </strong>{' '}
-                  total Si sites ({benchmarks.coveragePct.toFixed(1)}% ·{' '}
-                  {benchmarks.reviewedOddityCount}/{benchmarks.totalOdditySites} oddities). Unreviewed
-                  sites remain strictly on isolated analytical scoring.
-                </>
-              ) : (
-                <>
-                  <strong className="text-slate-900">
-                    Isolated Baseline Only (0 / {benchmarks.totalSiSites} Si sites reviewed):
-                  </strong>{' '}
-                  No MACE-MCP supplement has been run yet, so both series represent pure isolated
-                  analytical tool scores.
-                </>
-              )}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex border border-slate-300 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setScoreMetricMode('global')}
-                className={`px-2.5 py-1 font-medium ${
-                  scoreMetricMode === 'global'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                All {benchmarks.totalSiSites} Si Sites
-              </button>
-              <button
-                type="button"
-                onClick={() => setScoreMetricMode('oddity')}
-                className={`px-2.5 py-1 font-medium ${
-                  scoreMetricMode === 'oddity'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Oddity Subset ({benchmarks.totalOdditySites})
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 py-4 lg:grid-cols-2">
-          {/* Histogram 1: Per-Tool Comparative Score Bars */}
-          <figure className="sci-figure m-0">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="kicker">
-                Analytical Tool Accuracy Comparison (0–100%)
-              </span>
-              <div className="flex items-center gap-3 text-[10.5px]">
-                <span className="inline-flex items-center gap-1 text-slate-700">
-                  <span className="inline-block h-2.5 w-2.5 bg-slate-600" />
-                  Isolated Tool
-                </span>
-                <span className="inline-flex items-center gap-1 text-sky-800">
-                  <span className="inline-block h-2.5 w-2.5 bg-sky-600" />
-                  + LLM MACE-MCP ({benchmarks.reviewedCount}/{benchmarks.totalSiSites})
-                </span>
-              </div>
-            </div>
-
-            <svg
-              viewBox="0 0 560 245"
-              className="w-full"
-              role="img"
-              aria-label="Comparative bar histogram of all 5 analytical tools isolated vs LLM MACE-MCP supplemented"
-            >
-              {[0, 25, 50, 75, 100].map((tick) => {
-                const y = 190 - (tick / 100) * 160;
-                return (
-                  <g key={tick}>
-                    <line x1={42} y1={y} x2={546} y2={y} stroke="#E5E5E5" strokeWidth={1} />
-                    <text
-                      x={36}
-                      y={y + 3}
-                      textAnchor="end"
-                      className="fill-slate-400 font-mono text-[9.5px]"
-                    >
-                      {tick}%
-                    </text>
-                  </g>
-                );
-              })}
-
-              {benchmarks.toolScores.map((tool, idx) => {
-                const isoVal =
-                  scoreMetricMode === 'global'
-                    ? tool.isolatedGlobalScore
-                    : tool.isolatedOddityScore;
-                const suppVal =
-                  scoreMetricMode === 'global'
-                    ? tool.supplementedGlobalScore
-                    : tool.supplementedOddityScore;
-
-                const groupX = 56 + idx * 98;
-                const barW = 28;
-                const isoH = (isoVal / 100) * 160;
-                const suppH = (suppVal / 100) * 160;
-                const isoY = 190 - isoH;
-                const suppY = 190 - suppH;
-                const shortName =
-                  tool.toolId === 'pmf_morse'
-                    ? 'PMF Morse'
-                    : tool.toolId === 'score_matching'
-                      ? 'Score Match'
-                      : tool.toolId === 'bp_nnp'
-                        ? 'BP-NNP'
-                        : tool.toolId === 'bond_order'
-                          ? 'LB10 / ABOP'
-                          : 'Langevin MD';
-
-                return (
-                  <g key={tool.toolId}>
-                    <rect x={groupX} y={isoY} width={barW} height={isoH} fill="#525252" />
-                    <text
-                      x={groupX + barW / 2}
-                      y={isoY - 4}
-                      textAnchor="middle"
-                      className="fill-slate-700 font-mono text-[9px] font-semibold"
-                    >
-                      {isoVal.toFixed(1)}
-                    </text>
-
-                    {benchmarks.hasAgentSupplement ? (
-                      <>
-                        <rect
-                          x={groupX + barW + 5}
-                          y={suppY}
-                          width={barW}
-                          height={suppH}
-                          fill="#3B6E8C"
-                         
-                        />
-                        <text
-                          x={groupX + barW + 5 + barW / 2}
-                          y={suppY - 4}
-                          textAnchor="middle"
-                          className="fill-sky-700 font-mono text-[9px] font-semibold"
-                        >
-                          {suppVal.toFixed(1)}
-                        </text>
-                      </>
-                    ) : (
-                      <rect
-                        x={groupX + barW + 5}
-                        y={suppY}
-                        width={barW}
-                        height={suppH}
-                        fill="#D4D0C8"
-                        stroke="#9E9B93"
-                        strokeDasharray="3 2"
-                       
-                      />
-                    )}
-
-                    <text
-                      x={groupX + barW + 2.5}
-                      y={212}
-                      textAnchor="middle"
-                      className="fill-slate-700 text-[10px] font-medium"
-                    >
-                      {shortName}
-                    </text>
-                  </g>
-                );
-              })}
-
-              <text x={294} y={233} textAnchor="middle" className="fill-slate-500 text-[10px]">
-                {benchmarks.hasAgentSupplement
-                  ? `Weighted by partial review coverage k/N = ${benchmarks.reviewedCount}/${benchmarks.totalSiSites} (${benchmarks.coveragePct.toFixed(1)}%)`
-                  : 'Run MACE & MCP Agent on selected oddities or ROI boxes to compare supplemented lift'}
-              </text>
-            </svg>
-            <figcaption className="fig-caption text-[13px]">
-              <span className="fig-num" />
-              <span className="fig-title">Analytical tool accuracy, 0–100 %.</span> Each tool scored in
-              isolation and with the LLM MACE-MCP supplement ({benchmarks.reviewedCount}/{benchmarks.totalSiSites} sites reviewed).
-            </figcaption>
-          </figure>
-
-          {/* Histogram 2: Per-Site Bond-Confidence Distribution across ALL N Si Sites */}
-          <figure className="sci-figure m-0">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="kicker">
-                Per-Site Classification Confidence Histogram ({benchmarks.totalSiSites} Total Si Sites)
-              </span>
-              <span className="font-mono text-[10.5px] text-slate-500 tabular-nums">
-                {benchmarks.reviewedCount} upgraded by MACE z-relaxation
-              </span>
-            </div>
-
-            <svg
-              viewBox="0 0 560 245"
-              className="w-full"
-              role="img"
-              aria-label="Histogram of Si site bond confidence distribution across 50 frames"
-            >
-              {[0, 0.25, 0.5, 0.75, 1.0].map((frac) => {
-                const y = 190 - frac * 155;
-                const val = Math.round(frac * maxBinCount);
-                return (
-                  <g key={frac}>
-                    <line x1={46} y1={y} x2={546} y2={y} stroke="#E5E5E5" strokeWidth={1} />
-                    <text
-                      x={40}
-                      y={y + 3}
-                      textAnchor="end"
-                      className="fill-slate-400 font-mono text-[9.5px]"
-                    >
-                      {val}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {benchmarks.scoreDistributionBins.map((bin, idx) => {
-                const groupX = 62 + idx * 96;
-                const barW = 28;
-                const isoH = (bin.isolatedCount / maxBinCount) * 155;
-                const suppH = (bin.supplementedCount / maxBinCount) * 155;
-                const isoY = 190 - isoH;
-                const suppY = 190 - suppH;
-
-                return (
-                  <g key={bin.label}>
-                    <rect x={groupX} y={isoY} width={barW} height={isoH} fill="#525252" />
-                    <text
-                      x={groupX + barW / 2}
-                      y={isoY - 4}
-                      textAnchor="middle"
-                      className="fill-slate-700 font-mono text-[9px] font-semibold"
-                    >
-                      {bin.isolatedCount}
-                    </text>
-
-                    <rect
-                      x={groupX + barW + 5}
-                      y={suppY}
-                      width={barW}
-                      height={suppH}
-                      fill={benchmarks.hasAgentSupplement ? '#2C4C3B' : '#D4D0C8'}
-                     
-                    />
-                    <text
-                      x={groupX + barW + 5 + barW / 2}
-                      y={suppY - 4}
-                      textAnchor="middle"
-                      className={`font-mono text-[9px] font-semibold ${
-                        benchmarks.hasAgentSupplement ? 'fill-emerald-700' : 'fill-slate-500'
-                      }`}
-                    >
-                      {bin.supplementedCount}
-                    </text>
-
-                    <text
-                      x={groupX + barW + 2.5}
-                      y={212}
-                      textAnchor="middle"
-                      className="fill-slate-700 font-mono text-[10px]"
-                    >
-                      {bin.label}
-                    </text>
-                  </g>
-                );
-              })}
-
-              <text x={296} y={233} textAnchor="middle" className="fill-slate-500 text-[10px]">
-                Bond Confidence Bin across All 50 Frames (Dark: Isolated · Green: With {benchmarks.reviewedCount} Reviewed Sites)
-              </text>
-            </svg>
-            <figcaption className="fig-caption text-[13px]">
-              <span className="fig-num" />
-              <span className="fig-title">Per-site classification confidence across all {benchmarks.totalSiSites} Si sites.</span>{' '}
-              {benchmarks.reviewedCount} sites upgraded by MACE z-relaxation.
-            </figcaption>
-          </figure>
-        </div>
-
-        {/* Detailed Per-Tool Score Comparison Table */}
-        <div className="overflow-x-auto border-t border-slate-200">
-          <table className="booktabs">
-            <thead>
-              <tr className="border-b border-slate-200 text-[10.5px] uppercase tracking-wider text-slate-500">
-                <th className="px-4 py-2 font-medium">Analytical Tool</th>
-                <th className="px-3 py-2 font-medium">Method Family</th>
-                <th className="px-3 py-2 text-right font-medium">Isolated (All Si)</th>
-                <th className="px-3 py-2 text-right font-medium">
-                  + MACE-MCP ({benchmarks.reviewedCount}/{benchmarks.totalSiSites})
-                </th>
-                <th className="px-3 py-2 text-right font-medium">Isolated Oddities</th>
-                <th className="px-3 py-2 text-right font-medium">+ MACE Oddities</th>
-                <th className="px-3 py-2 text-right font-medium">Net Δ</th>
-              </tr>
-            </thead>
-            <tbody className="">
-              {benchmarks.toolScores.map((tool) => (
-                <tr key={tool.toolId} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5 font-semibold text-slate-900">
-                    <div>{tool.toolName}</div>
-                    <div className="mt-0.5 text-[10.5px] font-normal text-slate-500">
-                      {tool.details}
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-600">{tool.methodFamily}</td>
-                  <td className="px-3 py-2.5 text-right font-mono text-slate-900 tabular-nums">
-                    {tool.isolatedGlobalScore.toFixed(1)}%
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-mono font-semibold text-sky-700 tabular-nums">
-                    {tool.supplementedGlobalScore.toFixed(1)}%
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-slate-700 tabular-nums">
-                    {tool.isolatedOddityScore.toFixed(1)}%
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-mono font-semibold text-emerald-700 tabular-nums">
-                    {tool.supplementedOddityScore.toFixed(1)}%
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">
-                    {tool.deltaGlobalPct > 0 ? (
-                      <span className="text-emerald-700">+{tool.deltaGlobalPct.toFixed(1)}%</span>
-                    ) : (
-                      <span className="text-slate-400">0.0%</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <ReferenceComparisonSection comparison={benchmarks} />
 
       {/* 5-Check Validation Matrix */}
       <section className="border-t border-slate-900">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 py-3">
           <div>
             <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
-              Independent Validation &amp; Multi-Model Sanity Checks
+              Internal Sanity Checks
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Quantitative verification across Langevin MD, BP-NNP force-matching, Score Matching,
-              Lindsay–Broido (2010) / Erhart–Albe (2005) / DFT-PBE, and held-out future STEM frames
+              Checks this lab runs on its own fits. Forward MD and cross-method agreement are in-sample;
+              the external tests are in the reference comparison above.
             </p>
           </div>
           <span className="font-mono text-xs font-semibold text-slate-800 tabular-nums">
@@ -771,7 +421,7 @@ export function BenchmarksView({
               type="button"
               onClick={() =>
                 onDownloadTextFile(
-                  'comparative_benchmarks.csv',
+                  'reference_comparison.csv',
                   buildBenchmarksCsv(benchmarks),
                   'text/csv'
                 )
@@ -779,7 +429,7 @@ export function BenchmarksView({
               className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2.5 py-1 font-medium text-slate-800 hover:border-slate-900"
             >
               <Download className="h-3 w-3" />
-              Benchmarks .csv
+              Reference comparison .csv
             </button>
           </div>
         </div>

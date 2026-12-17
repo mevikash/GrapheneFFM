@@ -4,6 +4,7 @@ export type LabTab =
   | 'potentials'
   | 'md'
   | 'dynamics'
+  | 'reference'
   | 'benchmarks';
 
 interface TopBarProps {
@@ -16,11 +17,12 @@ interface TopBarProps {
 
 export const TABS: { id: LabTab; label: string; numeral: string }[] = [
   { id: 'stem', label: 'STEM & Lattice', numeral: 'I' },
-  { id: 'mace', label: 'MACE & MCP Agent', numeral: 'II' },
-  { id: 'potentials', label: 'Potentials & LLM Tune', numeral: 'III' },
-  { id: 'md', label: 'MD Validation', numeral: 'IV' },
+  { id: 'mace', label: 'Defect Agent', numeral: 'II' },
+  { id: 'potentials', label: 'Potentials', numeral: 'III' },
+  { id: 'md', label: 'MD', numeral: 'IV' },
   { id: 'dynamics', label: 'Si Dynamics', numeral: 'V' },
-  { id: 'benchmarks', label: 'Benchmarks & Code', numeral: 'VI' },
+  { id: 'reference', label: 'MACE Reference', numeral: 'VI' },
+  { id: 'benchmarks', label: 'Validation & Code', numeral: 'VII' },
 ];
 
 export function TopBar({

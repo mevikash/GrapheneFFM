@@ -359,32 +359,46 @@ export interface AgentRunRecord {
   finalNarrative: string;
 }
 
-export interface ToolBenchmarkScore {
-  toolId: 'pmf_morse' | 'score_matching' | 'bp_nnp' | 'bond_order' | 'langevin_md';
-  toolName: string;
-  methodFamily: string;
-  isolatedGlobalScore: number; // 0-100 baseline score without LLM+MACE-MCP
-  supplementedGlobalScore: number; // 0-100 score when supplemented ONLY for k reviewed sites
-  isolatedOddityScore: number; // 0-100 score on oddity subset before LLM review
-  supplementedOddityScore: number; // 0-100 score on the k reviewed oddities (or == isolated if k=0)
-  deltaGlobalPct: number;
-  deltaReviewedPct: number;
-  details: string;
+export type ComparisonVerdict = 'pass' | 'fail' | 'info' | 'not_a_test';
+
+export type ComparisonGroup =
+  | 'data'
+  | 'inputs'
+  | 'bond_length'
+  | 'stiffness_ratio'
+  | 'absolute_stiffness'
+  | 'in_sample'
+  | 'surrogate';
+
+/**
+ * One measured comparison between a number this app computes and an external reference
+ * (MACE-MP-0 reference result, DFT literature, or the independently measured STEM interval).
+ * `verdict` is decided by a fixed, stated tolerance; no score is derived from it.
+ */
+export interface ReferenceComparisonRow {
+  id: string;
+  group: ComparisonGroup;
+  method: string;
+  quantity: string;
+  unit: string;
+  value: number | null;
+  reference: number | null;
+  referenceLabel: string;
+  referenceSource: string;
+  maceValue: number | null;
+  delta: number | null;
+  tolerance: string;
+  verdict: ComparisonVerdict;
+  note: string;
 }
 
-export interface BenchmarkComparisonResult {
-  totalSiSites: number;
-  totalOdditySites: number;
-  reviewedCount: number;
-  reviewedOddityCount: number;
-  coveragePct: number;
-  hasAgentSupplement: boolean;
-  toolScores: ToolBenchmarkScore[];
-  scoreDistributionBins: {
-    label: string;
-    isolatedCount: number;
-    supplementedCount: number;
-  }[];
+export interface ReferenceComparisonResult {
+  referenceModel: string;
+  rows: ReferenceComparisonRow[];
+  testedCount: number;
+  passCount: number;
+  failCount: number;
+  reviewedSiteCount: number;
 }
 
 export interface HistogramBin {

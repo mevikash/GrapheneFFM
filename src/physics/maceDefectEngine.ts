@@ -1,3 +1,4 @@
+import { REFERENCE_DATA } from './referenceData';
 import type {
   DefectBoundingBox,
   RawAtom,
@@ -156,14 +157,24 @@ function maceEnvelope(r: number, rCut: number, rOn = Math.max(0.5, rCut - 0.36))
   return { f, dfdr: dfdu / width };
 }
 
+/**
+ * Pair parameters for the defect-zoom surrogate. C–C and Si–C use the Morse law fitted to
+ * MACE-MP-0 constrained bond scans in the reference runs (src/data/reference/), so the surrogate
+ * reproduces MACE near each minimum. Si–Si has no MACE scan and keeps its original guess.
+ * Switching radii (rOn, rCut) are unchanged.
+ */
+export const SURROGATE_MODEL_NAME = 'Morse surrogate fitted to MACE-MP-0 (z-relaxed, xy STEM-fixed)';
+
 function pairMaceParams(s1: Species, s2: Species): { r0: number; De: number; a: number; rOn: number; rCut: number } {
   if (s1 === 0 && s2 === 0) {
-    return { r0: 1.42, De: 5.55, a: 2.15, rOn: 1.66, rCut: 2.02 };
+    const { r0, De, a } = REFERENCE_DATA.mace.CC;
+    return { r0, De, a, rOn: 1.66, rCut: 2.02 };
   }
   if (s1 === 1 && s2 === 1) {
     return { r0: 2.35, De: 3.12, a: 1.48, rOn: 2.65, rCut: 3.05 };
   }
-  return { r0: 1.77, De: 3.85, a: 1.72, rOn: 2.08, rCut: 2.56 };
+  const { r0, De, a } = REFERENCE_DATA.mace.SiC;
+  return { r0, De, a, rOn: 2.08, rCut: 2.56 };
 }
 
 function angularShellParams(s1: Species, s2: Species): { angOn: number; angCut: number } {
@@ -787,7 +798,7 @@ export function relaxPatchZOnlyMlip(
     if (r2dA > 2.95) continue;
     const deltaZA = other.zA - anchorAtom.zA;
     const r3dA = Math.hypot(r2dA, deltaZA);
-    const rRef = other.species === 1 ? 2.35 : 1.76;
+    const rRef = other.species === 1 ? 2.35 : REFERENCE_DATA.mace.SiC.r0;
     const bondOrder = Math.exp(-(r3dA - rRef) / 0.34);
     const verdict: DefectBondVerdict =
       bondOrder >= 0.48
@@ -830,12 +841,12 @@ export function relaxPatchZOnlyMlip(
   const brokenCount = anchorBonds.filter((b) => b.verdict === 'broken_pore_gap').length;
 
   const classificationSummary =
-    `MACE z-relaxation (xy STEM-locked): Si Δz = ${anchorSiDzA >= 0 ? '+' : ''}${anchorSiDzA.toFixed(2)} Å · ` +
+    `Surrogate z-relaxation (MACE-fitted Morse, xy STEM-locked): Si Δz = ${anchorSiDzA >= 0 ? '+' : ''}${anchorSiDzA.toFixed(2)} Å · ` +
     `${covCount} covalent 3D bonds, ${bridgeCount} strained bridges, ${brokenCount} pore-gap non-bonded`;
 
   return {
     patch: { ...inputPatch, atoms },
-    modelName: 'MACE-Cluster-ACE (z-Relaxed, xy STEM-Fixed)',
+    modelName: SURROGATE_MODEL_NAME,
     stepsTaken: trace.length - 1,
     initialEnergyEv,
     finalEnergyEv: finalEval.energyEv,

@@ -18,6 +18,7 @@ import argparse
 import json
 from pathlib import Path
 
+from graphene_lab.benchmarks import compute_reference_comparison
 from graphene_lab.bond_order import compute_bond_order_scans
 from graphene_lab.calibration import build_frame_graph, calibrate_scale, unpack_stem_frames
 from graphene_lab.mace_defect_engine import catalog_unique_si_environments_all_frames
@@ -46,14 +47,32 @@ def run_cli_summary(coords_path: Path) -> None:
     catalog = catalog_unique_si_environments_all_frames(frames, cal["angstromPerPx"])
     bo = compute_bond_order_scans()
 
+    dz = 0.65
+    m_cc = discover_pmf_and_morse("C-C", "C-C", cc_pool, temp["kbtEffEv"], prior_de=5.18)["morse"]
+    m_sic3 = discover_pmf_and_morse("Si@C3", "Si@C3", sic3_pool, temp["kbtEffEv"], buckling_dz_a=dz, prior_de=3.55)["morse"]
+
+    comparison = compute_reference_comparison({
+        "angstrom_per_px": cal["angstromPerPx"],
+        "sic3_proj_dists": sic3_pool,
+        "cc_r0": m_cc["r0"],
+        "cc_k": m_cc["k"],
+        "sic3_r0": m_sic3["r0"],
+        "sic3_k": m_sic3["k"],
+        "bo_sic3_r0": bo["sic3DEqA"],
+        "bo_sic_k": bo["sicStiffnessEvA2"],
+        "bo_cc_k": bo["ccLb2010StiffnessEvA2"],
+        "buckling_dz": dz,
+        "t_eff_k": temp["tEffK"],
+    })
+
     summary = {
         "scale_A_per_px": round(cal["angstromPerPx"], 5),
         "fov_nm": round(cal["fovNm"], 3),
         "valleys_A": {"C-C": round(r_cc, 3), "Si-C": round(r_sic, 3), "Si-Si": round(r_sisi, 3)},
         "kbt_eff_eV": round(temp["kbtEffEv"], 4),
         "t_eff_K": round(temp["tEffK"]),
-        "morse_C_C": discover_pmf_and_morse("C-C", "C-C", cc_pool, temp["kbtEffEv"], prior_de=5.18)["morse"],
-        "morse_SiC3_3D": discover_pmf_and_morse("Si@C3", "Si@C3", sic3_pool, temp["kbtEffEv"], buckling_dz_a=0.65, prior_de=3.55)["morse"],
+        "morse_C_C": m_cc,
+        "morse_SiC3_3D": m_sic3,
         "morse_SiC4": discover_pmf_and_morse("Si@C4", "Si@C4", sic4_pool, temp["kbtEffEv"], prior_de=3.15)["morse"],
         "morse_SiSi": discover_pmf_and_morse("Si-Si", "Si-Si", sisi_pool, temp["kbtEffEv"], prior_de=3.24)["morse"],
         "lindsay_broido_2010_r0_A": round(bo["grapheneLb2010R0A"], 4),
@@ -62,6 +81,15 @@ def run_cli_summary(coords_path: Path) -> None:
             "total_si_sites": catalog["totalSiSites"],
             "total_oddities": catalog["totalOddities"],
             "class_counts": catalog["classCounts"],
+        },
+        "reference_comparison": {
+            "reference_model": comparison["referenceModel"],
+            "within_tolerance": f"{comparison['passCount']}/{comparison['testedCount']}",
+            "rows": [
+                {k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()
+                 if k in ("id", "value", "reference", "delta", "tolerance", "verdict")}
+                for r in comparison["rows"]
+            ],
         },
     }
     print(json.dumps(summary, indent=2))

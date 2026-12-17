@@ -2,7 +2,7 @@ import type { MultiFrameOddityCatalog, SiOutlierSite } from './maceDefectEngine'
 import type {
   AgentRunRecord,
   AgentSiteReview,
-  BenchmarkComparisonResult,
+  ReferenceComparisonResult,
   DefectBoundingBox,
   FullAnalysisResult,
 } from './types';
@@ -126,7 +126,7 @@ export function buildJsonReport(result: FullAnalysisResult): string {
 
 /**
  * Full Scientific Bundle JSON: analytical metrics + 50-frame Si oddity taxonomy +
- * user/agent bounding boxes + streaming LLM+MACE-MCP execution traces + comparative benchmarks.
+ * user/agent bounding boxes + agent traces + the reference comparison against the MACE-MP-0 reference runs.
  */
 export function buildComprehensiveBundleJson(params: {
   analysis: FullAnalysisResult;
@@ -134,7 +134,7 @@ export function buildComprehensiveBundleJson(params: {
   boundingBoxes: DefectBoundingBox[];
   reviewedSites: Record<string, AgentSiteReview>;
   agentRuns: AgentRunRecord[];
-  benchmarks: BenchmarkComparisonResult;
+  benchmarks: ReferenceComparisonResult;
 }): string {
   const base = JSON.parse(buildJsonReport(params.analysis)) as Record<string, unknown>;
   const bundle = {
@@ -152,7 +152,7 @@ export function buildComprehensiveBundleJson(params: {
       reviewedSites: Object.values(params.reviewedSites),
       executionRuns: params.agentRuns,
     },
-    comparativeBenchmarks: params.benchmarks,
+    referenceComparison: params.benchmarks,
   };
   return JSON.stringify(bundle, null, 2);
 }
@@ -307,64 +307,47 @@ export function buildBoundingBoxesCsv(boxes: DefectBoundingBox[]): string {
 }
 
 /**
- * Export isolated vs LLM+MACE-MCP supplemented tool benchmarks & histogram bins as CSV.
+ * Export the reference comparison (value, reference, delta, tolerance, verdict) as CSV.
  */
-export function buildBenchmarksCsv(benchmarks: BenchmarkComparisonResult): string {
-  const lines: string[] = [];
-  lines.push(
+export function buildBenchmarksCsv(benchmarks: ReferenceComparisonResult): string {
+  const header = [
+    'group',
+    'id',
+    'method',
+    'quantity',
+    'unit',
+    'value',
+    'reference',
+    'delta',
+    'mace_value',
+    'tolerance',
+    'verdict',
+    'reference_label',
+    'reference_source',
+    'note',
+  ].join(',');
+  const fmt = (v: number | null) => (v === null || !Number.isFinite(v) ? '' : v.toFixed(4));
+  const rows = benchmarks.rows.map((r) =>
     [
-      'section',
-      'id_or_bin',
-      'name',
-      'isolated_global_pct_or_count',
-      'supplemented_global_pct_or_count',
-      'isolated_oddity_pct',
-      'supplemented_oddity_pct',
-      'delta_global_pct',
-      'reviewed_sites',
-      'total_sites',
-    ].join(',')
+      r.group,
+      r.id,
+      r.method,
+      r.quantity,
+      r.unit,
+      fmt(r.value),
+      fmt(r.reference),
+      fmt(r.delta),
+      fmt(r.maceValue),
+      r.tolerance,
+      r.verdict,
+      r.referenceLabel,
+      r.referenceSource,
+      r.note,
+    ]
+      .map(csvEscape)
+      .join(',')
   );
-
-  for (const t of benchmarks.toolScores) {
-    lines.push(
-      [
-        'tool_score',
-        t.toolId,
-        t.toolName,
-        t.isolatedGlobalScore.toFixed(1),
-        t.supplementedGlobalScore.toFixed(1),
-        t.isolatedOddityScore.toFixed(1),
-        t.supplementedOddityScore.toFixed(1),
-        t.deltaGlobalPct.toFixed(1),
-        benchmarks.reviewedCount,
-        benchmarks.totalSiSites,
-      ]
-        .map(csvEscape)
-        .join(',')
-    );
-  }
-
-  for (const bin of benchmarks.scoreDistributionBins) {
-    lines.push(
-      [
-        'histogram_bin',
-        bin.label,
-        `Si sites in ${bin.label}`,
-        bin.isolatedCount,
-        bin.supplementedCount,
-        '',
-        '',
-        bin.supplementedCount - bin.isolatedCount,
-        benchmarks.reviewedCount,
-        benchmarks.totalSiSites,
-      ]
-        .map(csvEscape)
-        .join(',')
-    );
-  }
-
-  return lines.join('\n');
+  return [header, ...rows].join('\n');
 }
 
 /**
