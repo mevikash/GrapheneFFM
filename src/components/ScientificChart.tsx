@@ -37,6 +37,7 @@ interface ScientificLineChartProps {
   height?: number;
   xDecimals?: number;
   yDecimals?: number;
+  caption?: string;
 }
 
 export function ScientificLineChart({
@@ -53,14 +54,17 @@ export function ScientificLineChart({
   height = 280,
   xDecimals = 2,
   yDecimals = 2,
+  caption,
 }: ScientificLineChartProps) {
   const [hoverX, setHoverX] = useState<number | null>(null);
 
+  const maxLabelLen = lines.reduce((m, l) => Math.max(m, l.label.length), 0);
+  const useDirectLabels = lines.length > 0 && lines.length <= 4 && maxLabelLen <= 22;
   const width = 640;
-  const padL = 58;
-  const padR = 20;
-  const padT = 18;
-  const padB = 42;
+  const padL = 56;
+  const padR = useDirectLabels ? Math.max(60, Math.ceil(maxLabelLen * 5.9) + 12) : 16;
+  const padT = 14;
+  const padB = 40;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
@@ -116,42 +120,40 @@ export function ScientificLineChart({
     [title, height]
   );
 
-  return (
-    <div className="border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
-        <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-800">{title}</h3>
-          {subtitle && <p className="mt-0.5 text-[11px] text-slate-500">{subtitle}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-          {lines.map((l) => (
-            <span key={l.id} className="inline-flex items-center gap-1.5">
-              <svg width="16" height="8" aria-hidden="true">
-                <line
-                  x1="0"
-                  y1="4"
-                  x2="16"
-                  y2="4"
-                  stroke={l.color}
-                  strokeWidth={l.strokeWidth ?? 2}
-                  strokeDasharray={l.dashed ? '4 2.5' : undefined}
-                />
-              </svg>
-              <span>{l.label}</span>
-            </span>
-          ))}
-          {scatters.map((s) => (
-            <span key={s.id} className="inline-flex items-center gap-1.5">
-              <svg width="10" height="10" aria-hidden="true">
-                <circle cx="5" cy="5" r="3" fill="none" stroke={s.color} strokeWidth="1.5" />
-              </svg>
-              <span>{s.label}</span>
-            </span>
-          ))}
-        </div>
-      </div>
+  // Direct end-of-line labels replace a legend when the series count is small.
+  const directLabels = useMemo(() => {
+    if (!useDirectLabels) return [];
+    const raw = lines
+      .map((line) => {
+        const visible = line.points.filter(
+          (p) =>
+            Number.isFinite(p.x) &&
+            Number.isFinite(p.y) &&
+            p.x >= xMin &&
+            p.x <= xMax &&
+            p.y >= yMin &&
+            p.y <= yMax
+        );
+        if (visible.length === 0) return null;
+        const last = visible.reduce((a, b) => (b.x > a.x ? b : a));
+        return { id: line.id, label: line.label, color: line.color, sy: toSy(last.y) };
+      })
+      .filter((v): v is { id: string; label: string; color: string; sy: number } => v !== null)
+      .sort((a, b) => a.sy - b.sy);
+    const minGap = 11;
+    for (let i = 1; i < raw.length; i++) {
+      if (raw[i].sy - raw[i - 1].sy < minGap) raw[i].sy = raw[i - 1].sy + minGap;
+    }
+    const overflow = raw.length > 0 ? raw[raw.length - 1].sy - (padT + plotH) : 0;
+    if (overflow > 0) for (const r of raw) r.sy -= overflow;
+    return raw;
+  }, [useDirectLabels, lines, xMin, xMax, yMin, yMax, plotH]);
 
-      <div className="relative p-2">
+  const showKey = (!useDirectLabels && lines.length > 0) || scatters.length > 0;
+
+  return (
+    <figure className="sci-figure m-0">
+      <div className="relative">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="h-auto w-full select-none cursor-crosshair"
@@ -166,20 +168,37 @@ export function ScientificLineChart({
             </clipPath>
           </defs>
 
-          {/* Plot Background */}
-          <rect x={padL} y={padT} width={plotW} height={plotH} fill="#FFFFFF" stroke="#E2E8F0" />
+          {/* Muted horizontal gridlines only */}
+          {yTicks.map((yt, idx) => {
+            const sy = toSy(yt);
+            return (
+              <g key={`yt-${idx}`}>
+                <line x1={padL} y1={sy} x2={padL + plotW} y2={sy} stroke="#EEECE7" strokeWidth="1" />
+                <line x1={padL - 4} y1={sy} x2={padL} y2={sy} stroke="#1A1A1A" strokeWidth="0.75" />
+                <text
+                  x={padL - 7}
+                  y={sy + 3.5}
+                  textAnchor="end"
+                  fill="#6E6E6E"
+                  className="font-mono text-[10px]"
+                >
+                  {yt.toFixed(yDecimals)}
+                </text>
+              </g>
+            );
+          })}
 
-          {/* Gridlines */}
           {xTicks.map((xt, idx) => {
             const sx = toSx(xt);
             return (
               <g key={`xt-${idx}`}>
-                <line x1={sx} y1={padT} x2={sx} y2={padT + plotH} stroke="#F1F5F9" strokeWidth="1" />
+                <line x1={sx} y1={padT + plotH} x2={sx} y2={padT + plotH + 4} stroke="#1A1A1A" strokeWidth="0.75" />
                 <text
                   x={sx}
-                  y={padT + plotH + 15}
+                  y={padT + plotH + 16}
                   textAnchor="middle"
-                  className="fill-slate-500 font-mono text-[10px]"
+                  fill="#6E6E6E"
+                  className="font-mono text-[10px]"
                 >
                   {xt.toFixed(xDecimals)}
                 </text>
@@ -187,22 +206,9 @@ export function ScientificLineChart({
             );
           })}
 
-          {yTicks.map((yt, idx) => {
-            const sy = toSy(yt);
-            return (
-              <g key={`yt-${idx}`}>
-                <line x1={padL} y1={sy} x2={padL + plotW} y2={sy} stroke="#F1F5F9" strokeWidth="1" />
-                <text
-                  x={padL - 8}
-                  y={sy + 3.5}
-                  textAnchor="end"
-                  className="fill-slate-500 font-mono text-[10px]"
-                >
-                  {yt.toFixed(yDecimals)}
-                </text>
-              </g>
-            );
-          })}
+          {/* Range-frame axes */}
+          <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#1A1A1A" strokeWidth="0.75" />
+          <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="#1A1A1A" strokeWidth="0.75" />
 
           {/* Horizontal zero reference line */}
           {zeroLine && yMin < 0 && yMax > 0 && (
@@ -211,15 +217,14 @@ export function ScientificLineChart({
               y1={toSy(0)}
               x2={padL + plotW}
               y2={toSy(0)}
-              stroke="#94A3B8"
-              strokeWidth="1"
-              strokeDasharray="4 3"
+              stroke="#9E9B93"
+              strokeWidth="0.75"
+              strokeDasharray="3 3"
             />
           )}
 
           {/* Clipped Data Layer */}
           <g clipPath={`url(#${clipId})`}>
-            {/* Vertical markers */}
             {vMarkers.map((m, idx) => {
               const sx = toSx(m.x);
               const alignRight = sx > padL + plotW * 0.62;
@@ -231,19 +236,19 @@ export function ScientificLineChart({
                     x2={sx}
                     y2={padT + plotH}
                     stroke={m.color}
-                    strokeWidth="1"
-                    strokeDasharray="3 3"
-                    opacity="0.72"
+                    strokeWidth="0.75"
+                    strokeDasharray="2 3"
+                    opacity="0.8"
                   />
                   <text
                     x={alignRight ? sx - 4 : sx + 4}
-                    y={padT + 14 + idx * 17}
+                    y={padT + 12 + idx * 14}
                     textAnchor={alignRight ? 'end' : 'start'}
                     fill={m.color}
-                    stroke="#FFFFFF"
+                    stroke="#FAF9F6"
                     strokeWidth="3"
                     paintOrder="stroke"
-                    className="font-mono text-[9.5px] font-semibold"
+                    className="font-mono text-[9.5px]"
                   >
                     {m.label}
                   </text>
@@ -251,7 +256,6 @@ export function ScientificLineChart({
               );
             })}
 
-            {/* Lines */}
             {lines.map((line) => {
               const pathData = line.points
                 .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
@@ -264,15 +268,14 @@ export function ScientificLineChart({
                   d={pathData}
                   fill="none"
                   stroke={line.color}
-                  strokeWidth={line.strokeWidth ?? 2}
-                  strokeDasharray={line.dashed ? '5 3.5' : undefined}
+                  strokeWidth={Math.min(1.5, (line.strokeWidth ?? 2) * 0.7)}
+                  strokeDasharray={line.dashed ? '4 3' : undefined}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
               );
             })}
 
-            {/* Scatter PMF points */}
             {scatters.map((scatter) => (
               <g key={scatter.id}>
                 {scatter.points.map((pt, idx) => (
@@ -280,66 +283,113 @@ export function ScientificLineChart({
                     key={idx}
                     cx={toSx(pt.x)}
                     cy={toSy(pt.y)}
-                    r="3.1"
-                    fill="#FFFFFF"
+                    r="2.4"
+                    fill="#FAF9F6"
                     stroke={scatter.color}
-                    strokeWidth="1.6"
+                    strokeWidth="1"
                   />
                 ))}
               </g>
             ))}
 
-            {/* Hover crosshair */}
             {hoverX !== null && (
               <line
                 x1={toSx(hoverX)}
                 y1={padT}
                 x2={toSx(hoverX)}
                 y2={padT + plotH}
-                stroke="#334155"
-                strokeWidth="1"
-                strokeDasharray="2 2"
-                opacity="0.6"
+                stroke="#1A1A1A"
+                strokeWidth="0.5"
+                opacity="0.5"
               />
             )}
           </g>
+
+          {/* Direct series labels */}
+          {directLabels.map((d) => (
+            <text
+              key={`dl-${d.id}`}
+              x={padL + plotW + 6}
+              y={d.sy + 3.5}
+              fill={d.color}
+              className="font-sans text-[10px]"
+            >
+              {d.label}
+            </text>
+          ))}
 
           {/* Axis Labels */}
           <text
             x={padL + plotW / 2}
             y={height - 6}
             textAnchor="middle"
-            className="fill-slate-600 text-[11px] font-medium"
+            fill="#525252"
+            className="font-sans text-[10.5px]"
           >
             {xLabel}
           </text>
           <text
-            x={15}
+            x={13}
             y={padT + plotH / 2}
             textAnchor="middle"
-            transform={`rotate(-90, 15, ${padT + plotH / 2})`}
-            className="fill-slate-600 text-[11px] font-medium"
+            transform={`rotate(-90, 13, ${padT + plotH / 2})`}
+            fill="#525252"
+            className="font-sans text-[10.5px]"
           >
             {yLabel}
           </text>
         </svg>
 
-        {/* Compact Monospace Crosshair HUD */}
         {hoverX !== null && hoverReadouts.length > 0 && (
-          <div className="pointer-events-none absolute right-4 top-3 border border-slate-200 bg-white/95 px-2.5 py-1.5 font-mono text-[10.5px] shadow-xs tabular-nums">
-            <div className="mb-1 border-b border-slate-100 pb-0.5 font-semibold text-slate-700">
-              r = {hoverX.toFixed(3)} Å
-            </div>
+          <div className="pointer-events-none absolute right-2 top-1 border-l border-[#1A1A1A] bg-[#FAF9F6]/95 px-2.5 py-1 font-mono text-[10.5px] tabular-nums">
+            <div className="mb-0.5 text-[#525252]">r = {hoverX.toFixed(3)} Å</div>
             {hoverReadouts.map((r) => (
               <div key={r.label} className="flex items-center justify-between gap-3">
                 <span style={{ color: r.color }}>{r.label}</span>
-                <span className="font-medium text-slate-900">{r.y.toFixed(yDecimals)}</span>
+                <span className="text-[#1A1A1A]">{r.y.toFixed(yDecimals)}</span>
               </div>
             ))}
           </div>
         )}
       </div>
-    </div>
+
+      {showKey && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 pl-1 text-[10.5px] text-[#525252]">
+          {!useDirectLabels &&
+            lines.map((l) => (
+              <span key={l.id} className="inline-flex items-center gap-1.5">
+                <svg width="16" height="6" aria-hidden="true">
+                  <line
+                    x1="0"
+                    y1="3"
+                    x2="16"
+                    y2="3"
+                    stroke={l.color}
+                    strokeWidth="1.4"
+                    strokeDasharray={l.dashed ? '4 2.5' : undefined}
+                  />
+                </svg>
+                <span>{l.label}</span>
+              </span>
+            ))}
+          {scatters.map((s) => (
+            <span key={s.id} className="inline-flex items-center gap-1.5">
+              <svg width="8" height="8" aria-hidden="true">
+                <circle cx="4" cy="4" r="2.6" fill="none" stroke={s.color} strokeWidth="1" />
+              </svg>
+              <span>{s.label}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <figcaption className="fig-caption">
+        <span className="fig-num" />
+        <span className="fig-title">{title}.</span>
+        {subtitle ? <> {subtitle}</> : null}
+        {caption ? <> {caption}</> : null}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -363,8 +413,8 @@ export function HistogramOverlayChart({
   simBins,
   expLabel = 'Exp.',
   simLabel = 'MD',
-  barColor = '#CBD5E1',
-  lineColor = '#2563EB',
+  barColor = '#D4D0C8',
+  lineColor = '#1E3A5F',
   height = 190,
   xDecimals = 2,
 }: HistogramOverlayChartProps) {
@@ -396,94 +446,67 @@ export function HistogramOverlayChart({
   }, [simBins, xStart, xEnd, plotW, plotH]);
 
   return (
-    <div className="border border-slate-200 bg-white">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
-        <h4 className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-800">
-          {title}
-        </h4>
-        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[10px] text-slate-500">
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-2.5 shrink-0" style={{ backgroundColor: barColor }} />
-            {expLabel}
-          </span>
-          {simBins && (
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-0.5 w-3 shrink-0" style={{ backgroundColor: lineColor }} />
-              {simLabel}
-            </span>
-          )}
-        </div>
-      </div>
+    <figure className="sci-figure m-0">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label={title}>
+        {[0, 0.5, 1.0].map((v) => (
+          <g key={v}>
+            <line x1={padL} y1={toSy(v)} x2={padL + plotW} y2={toSy(v)} stroke="#EEECE7" />
+            <line x1={padL - 3} y1={toSy(v)} x2={padL} y2={toSy(v)} stroke="#1A1A1A" strokeWidth="0.75" />
+            <text x={padL - 5} y={toSy(v) + 3} textAnchor="end" fill="#6E6E6E" className="font-mono text-[9px]">
+              {v.toFixed(1)}
+            </text>
+          </g>
+        ))}
 
-      <div className="p-1.5">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label={title}>
-          <rect x={padL} y={padT} width={plotW} height={plotH} fill="#FFFFFF" stroke="#E2E8F0" />
+        {/* Experimental STEM histogram bars */}
+        {expBins.map((b, idx) => {
+          const x = toSx(b.center) - barW / 2;
+          const y = toSy(b.value);
+          const h = Math.max(0, padT + plotH - y);
+          return <rect key={idx} x={x} y={y} width={barW} height={h} fill={barColor} opacity="0.9" />;
+        })}
 
-          {[0, 0.5, 1.0].map((v) => (
-            <g key={v}>
-              <line x1={padL} y1={toSy(v)} x2={padL + plotW} y2={toSy(v)} stroke="#F1F5F9" />
-              <text
-                x={padL - 5}
-                y={toSy(v) + 3}
-                textAnchor="end"
-                className="fill-slate-400 font-mono text-[9px]"
-              >
-                {v.toFixed(1)}
-              </text>
-            </g>
-          ))}
+        {/* Forward MD curve overlay */}
+        {simPath && (
+          <path d={simPath} fill="none" stroke={lineColor} strokeWidth="1.3" strokeLinejoin="round" />
+        )}
 
-          {/* Experimental STEM histogram bars */}
-          {expBins.map((b, idx) => {
-            const x = toSx(b.center) - barW / 2;
-            const y = toSy(b.value);
-            const h = Math.max(0, padT + plotH - y);
-            return (
-              <rect
-                key={idx}
-                x={x}
-                y={y}
-                width={barW}
-                height={h}
-                fill={barColor}
-                opacity="0.85"
-              />
-            );
-          })}
+        <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#1A1A1A" strokeWidth="0.75" />
+        <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="#1A1A1A" strokeWidth="0.75" />
 
-          {/* Forward MD curve overlay */}
-          {simPath && (
-            <path
-              d={simPath}
-              fill="none"
-              stroke={lineColor}
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-          )}
-
-          {xTicks.map((t, idx) => (
-            <text
-              key={idx}
-              x={toSx(t)}
-              y={padT + plotH + 12}
-              textAnchor="middle"
-              className="fill-slate-500 font-mono text-[9.5px]"
-            >
+        {xTicks.map((t, idx) => (
+          <g key={idx}>
+            <line x1={toSx(t)} y1={padT + plotH} x2={toSx(t)} y2={padT + plotH + 3} stroke="#1A1A1A" strokeWidth="0.75" />
+            <text x={toSx(t)} y={padT + plotH + 13} textAnchor="middle" fill="#6E6E6E" className="font-mono text-[9.5px]">
               {t.toFixed(xDecimals)}
             </text>
-          ))}
+          </g>
+        ))}
 
-          <text
-            x={padL + plotW / 2}
-            y={height - 4}
-            textAnchor="middle"
-            className="fill-slate-600 text-[10px] font-medium"
-          >
-            {xLabel}
+        <text x={padL + plotW / 2} y={height - 4} textAnchor="middle" fill="#525252" className="font-sans text-[10px]">
+          {xLabel}
+        </text>
+
+        {/* Direct key, top-right inside plot */}
+        <g transform={`translate(${padL + plotW - 4}, ${padT + 8})`}>
+          <rect x={-8} y={-5} width={6} height={6} fill={barColor} />
+          <text x={-12} y={1} textAnchor="end" fill="#525252" className="font-sans text-[9.5px]">
+            {expLabel}
           </text>
-        </svg>
-      </div>
-    </div>
+          {simBins && (
+            <>
+              <line x1={-9} y1={12} x2={-1} y2={12} stroke={lineColor} strokeWidth="1.3" />
+              <text x={-12} y={15} textAnchor="end" fill="#525252" className="font-sans text-[9.5px]">
+                {simLabel}
+              </text>
+            </>
+          )}
+        </g>
+      </svg>
+      <figcaption className="fig-caption text-[13px]">
+        <span className="fig-num" />
+        <span className="fig-title">{title}.</span>
+      </figcaption>
+    </figure>
   );
 }

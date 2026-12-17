@@ -5,7 +5,7 @@ import { MdValidationView } from './components/MdValidationView';
 import { PotentialsView } from './components/PotentialsView';
 import { SiDynamicsView } from './components/SiDynamicsView';
 import { StemLatticeView } from './components/StemLatticeView';
-import { TopBar, type LabTab } from './components/TopBar';
+import { TABS, TopBar, type LabTab } from './components/TopBar';
 import { computeComparativeBenchmarks } from './physics/benchmarks';
 import { unpackStemFrames } from './physics/calibration';
 import { buildComprehensiveBundleJson, buildJsonReport } from './physics/exportCode';
@@ -19,6 +19,21 @@ import type {
   StemCoordsPayload,
 } from './physics/types';
 import { DEFAULT_ANALYSIS_CONFIG, runFullAnalysis } from './physics/validation';
+
+const SECTION_ABSTRACTS: Record<LabTab, string> = {
+  stem:
+    'Fifty HAADF-STEM frames are calibrated from the C–C pair spectrum, atoms are classified by Z-contrast and coordination, and smooth Tersoff cutoffs are placed in the empirical g(r) shell valleys.',
+  mace:
+    'An optional MACE-MCP and bring-your-own-LLM supplement reviews individual Si environments, relaxes them out of plane, and runs defect-zoom molecular dynamics to classify each Si–C bond.',
+  potentials:
+    'Boltzmann-inverted potentials of mean force are fitted with Morse forms and compared against a Behler–Parrinello neural network, denoising score matching, and the Lindsay–Broido and Erhart–Albe bond-order potentials.',
+  md:
+    'Each force field is propagated with a BAOAB Langevin integrator; simulated pair and angle distributions, diffusion, velocity autocorrelation, and vibrational density of states are checked against the experiment.',
+  dynamics:
+    'Si dopants are tracked across frames to resolve beam-driven hops, coordination changes, and residual stage drift through the irradiation sequence.',
+  benchmarks:
+    'Every analytical tool is scored on all Si sites, alone and with the partial MACE-MCP supplement, and the full pipeline is exported as reproducible Python and JSON.',
+};
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<LabTab>('stem');
@@ -169,7 +184,7 @@ export default function App() {
   }, [analysis, siCatalog, benchmarks, boundingBoxes, reviewedSites, agentRuns, handleDownloadTextFile]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#1A1A1A]">
       <TopBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -178,62 +193,122 @@ export default function App() {
         frameCount={analysis?.summaryCounts.frames}
       />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6">
+      <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 pb-8 sm:px-8">
         {loadError && (
-          <div
-            role="alert"
-            className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-          >
-            <strong className="font-semibold">Dataset Loading Error:</strong> {loadError}
+          <div role="alert" className="mx-auto my-20 max-w-xl">
+            <div className="border-t-2 border-[#1A1A1A] pt-5">
+              <div className="kicker">Ingest Error</div>
+              <h1 className="mt-1.5 font-serif text-2xl font-medium text-[#1A1A1A]">Dataset Loading Error</h1>
+              <p className="mt-2 font-serif text-[15px] leading-relaxed text-[#525252]">{loadError}</p>
+            </div>
           </div>
         )}
 
         {!loadError && !analysis && (
-          <div className="flex min-h-[420px] flex-col items-center justify-center border border-slate-200 bg-white p-8 text-center">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600" />
-            <p className="mt-3 text-sm font-medium text-slate-800">
-              Calibrating 50-Frame HAADF-STEM Stack &amp; Fitting Interatomic Potentials
-            </p>
-            <p className="mt-1 font-mono text-xs text-slate-500">
-              3DStack13-1 · Valleti, Ziatdinov, Kalinin (Science Advances 2021)
-            </p>
+          <div className="mx-auto my-24 max-w-lg">
+            <div className="border-t border-[#1A1A1A] pt-5">
+              <div className="kicker">Preparing Analysis</div>
+              <h1 className="mt-1 font-serif text-2xl font-medium text-[#1A1A1A]">
+                Calibrating the 50-frame HAADF-STEM stack and fitting interatomic potentials
+              </h1>
+              <p className="mt-2 font-mono text-xs text-[#525252]">
+                3DStack13-1 · Valleti, Ziatdinov, Kalinin (Science Advances 2021)
+              </p>
+              <div className="mt-4 h-[2px] w-full overflow-hidden bg-[#E5E5E5]">
+                <div className="h-full w-1/3 animate-pulse bg-[#1E3A5F]" />
+              </div>
+            </div>
           </div>
         )}
 
         {analysis && siCatalog && benchmarks && (
           <>
-            {/* Compact Scientific Context Banner with C & Si Counts */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border border-slate-200 bg-white px-4 py-2.5 text-xs">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="font-semibold text-slate-900">
-                  Challenge 2.2 · Si-Doped Graphene Force-Field Discovery
-                </span>
-                <span className="font-mono text-[11px] font-semibold text-blue-700 tabular-nums">
-                  C: {analysis.summaryCounts.totalC.toLocaleString()} ({analysis.summaryCounts.meanCPerFrame.toFixed(0)}/fr)
-                </span>
-                <span className="font-mono text-[11px] font-semibold text-amber-700 tabular-nums">
-                  Si: {analysis.summaryCounts.totalSi.toLocaleString()} ({analysis.summaryCounts.meanSiPerFrame.toFixed(1)}/fr)
-                </span>
-                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                  C–C r₀ = {analysis.ccPmf.morse.r0.toFixed(3)} Å · Si@C3 r₀ ={' '}
-                  {analysis.sic3Pmf.morse.r0.toFixed(3)} Å · Si@C4 r₀ ={' '}
-                  {analysis.sic4Pmf.morse.r0.toFixed(3)} Å · Si–Si r₀ ={' '}
-                  {analysis.sisiPmf.morse.r0.toFixed(3)} Å
-                </span>
+            {/* Article front matter */}
+            <header className="grid grid-cols-1 gap-x-12 gap-y-6 border-b border-[#E5E5E5] pb-8 pt-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+              <div>
+                <p className="kicker">Challenge 2.2 · Si-Doped Graphene</p>
+                <h1 className="mt-2 max-w-[24ch] font-serif text-[2rem] font-medium leading-[1.12] tracking-[-0.015em] text-[#1A1A1A] sm:text-[2.5rem]">
+                  Force-field discovery from atomic-resolution electron microscopy
+                </h1>
+                <p className="prose-measure mt-4 font-serif text-[17px] leading-[1.6] text-[#3D3D3D]">
+                  Interatomic potentials U(r) and forces F(r) for C–C, Si–C and Si–Si bonds are recovered
+                  directly from {analysis.summaryCounts.frames} HAADF-STEM frames of Si-doped graphene, then
+                  validated by forward molecular dynamics at an effective beam temperature of{' '}
+                  <span className="font-mono text-[15px] tabular-nums">
+                    k<sub>B</sub>T<sub>eff</sub> = {analysis.kbtEffEv.toFixed(3)} eV
+                  </span>{' '}
+                  ({Math.round(analysis.tEffK)} K).
+                </p>
+                <p className="mt-3 font-mono text-[11px] text-[#6E6E6E]">
+                  Dataset 3DStack13-1 · Valleti, Ziatdinov &amp; Kalinin, <em className="font-serif text-[12px]">Science Advances</em> (2021)
+                </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-500 tabular-nums">
-                <span>
-                  MACE-MCP Reviews: {Object.keys(reviewedSites).length}/{siCatalog.totalSiSites}
-                </span>
-                <span>
-                  k_B T_eff = {analysis.kbtEffEv.toFixed(3)} eV ({Math.round(analysis.tEffK)} K) ·{' '}
-                  {analysis.validation.checks.filter((c) => c.status === 'pass').length}/
-                  {analysis.validation.checks.length} checks pass
-                </span>
-              </div>
-            </div>
+              <aside aria-label="Key quantities" className="self-end">
+                <table className="booktabs">
+                  <caption className="mb-1.5 text-left kicker">Key quantities</caption>
+                  <tbody>
+                    <tr>
+                      <td className="py-1 pl-1">Carbon atoms</td>
+                      <td className="py-1 pr-1 text-right font-mono tabular-nums">
+                        {analysis.summaryCounts.totalC.toLocaleString()}
+                        <span className="ml-1 text-[#6E6E6E]">({analysis.summaryCounts.meanCPerFrame.toFixed(0)}/fr)</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1 pl-1">Silicon atoms</td>
+                      <td className="py-1 pr-1 text-right font-mono tabular-nums">
+                        {analysis.summaryCounts.totalSi.toLocaleString()}
+                        <span className="ml-1 text-[#6E6E6E]">({analysis.summaryCounts.meanSiPerFrame.toFixed(1)}/fr)</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1 pl-1">r₀ C–C · Si–Si</td>
+                      <td className="py-1 pr-1 text-right font-mono tabular-nums">
+                        {analysis.ccPmf.morse.r0.toFixed(3)} · {analysis.sisiPmf.morse.r0.toFixed(3)} Å
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1 pl-1">r₀ Si@C3 · Si@C4</td>
+                      <td className="py-1 pr-1 text-right font-mono tabular-nums">
+                        {analysis.sic3Pmf.morse.r0.toFixed(3)} · {analysis.sic4Pmf.morse.r0.toFixed(3)} Å
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1 pl-1">Validation checks</td>
+                      <td className="py-1 pr-1 text-right font-mono tabular-nums">
+                        {analysis.validation.checks.filter((c) => c.status === 'pass').length}/
+                        {analysis.validation.checks.length} pass
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1 pl-1">MACE-MCP reviews</td>
+                      <td className="py-1 pr-1 text-right font-mono tabular-nums">
+                        {Object.keys(reviewedSites).length}/{siCatalog.totalSiSites}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </aside>
+            </header>
 
+            {/* Section header for the active analysis */}
+            {(() => {
+              const tab = TABS.find((t) => t.id === activeTab)!;
+              return (
+                <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 pb-6 pt-8">
+                  <h2 className="font-serif text-[1.625rem] font-medium leading-tight tracking-[-0.01em] text-[#1A1A1A]">
+                    <span className="mr-3 font-serif italic text-[#9E9B93]">§{tab.numeral}</span>
+                    {tab.label}
+                  </h2>
+                  <p className="prose-measure basis-full font-serif text-[15px] leading-relaxed text-[#525252]">
+                    {SECTION_ABSTRACTS[activeTab]}
+                  </p>
+                </div>
+              );
+            })()}
+
+            <div key={activeTab} className="sci-section">
             {activeTab === 'stem' && (
               <StemLatticeView
                 analysis={analysis}
@@ -294,9 +369,21 @@ export default function App() {
                 onDownloadTextFile={handleDownloadTextFile}
               />
             )}
+            </div>
           </>
         )}
       </main>
+
+      <footer className="mt-12 border-t border-[#E5E5E5]">
+        <div className="mx-auto flex max-w-[1360px] flex-wrap items-baseline justify-between gap-4 px-5 py-6 text-xs text-[#525252] sm:px-8">
+          <span className="font-serif text-[13px] italic">
+            Graphene Force-Field Lab — Si–C and C–C interatomic potentials from HAADF-STEM
+          </span>
+          <span className="font-mono text-[11px] text-[#6E6E6E]">
+            Client-side analysis · BP-NNP · PMF Morse · Lindsay–Broido / Erhart–Albe · Langevin MD
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -63,19 +63,10 @@ function ShellCutoffSvg({
     .join(' ');
 
   return (
-    <div className="border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-800">
-          {title}
-        </span>
-        <span className="font-mono text-[10.5px] text-slate-500 tabular-nums">
-          1st: {shell.firstPeakA.toFixed(2)} Å · Valley: {shell.valleyCenterA.toFixed(2)} Å · 2nd:{' '}
-          {shell.secondPeakA.toFixed(2)} Å
-        </span>
-      </div>
-      <div className="p-2">
+    <figure className="sci-figure m-0">
+      <div>
         <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={title}>
-          <rect x={padL} y={padT} width={pW} height={pH} fill="#FFFFFF" stroke="#E2E8F0" />
+          <rect x={padL} y={padT} width={pW} height={pH} fill="none" stroke="#E5E5E5" />
 
           <rect
             x={Math.max(padL, toX(activeRCut - switchD))}
@@ -86,19 +77,19 @@ function ShellCutoffSvg({
                 Math.max(padL, toX(activeRCut - switchD))
             )}
             height={pH}
-            fill="#DBEAFE"
+            fill="#EDF1F6"
             opacity="0.45"
           />
 
           <path d={grPath} fill="none" stroke={accentColor} strokeWidth="1.9" />
-          <path d={fcPath} fill="none" stroke="#0F172A" strokeWidth="1.5" strokeDasharray="4 2.5" />
+          <path d={fcPath} fill="none" stroke="#1A1A1A" strokeWidth="1.5" strokeDasharray="4 2.5" />
 
           <line
             x1={toX(activeRCut)}
             y1={padT}
             x2={toX(activeRCut)}
             y2={padT + pH}
-            stroke="#2563EB"
+            stroke="#1E3A5F"
             strokeWidth="1.2"
             strokeDasharray="2.5 2"
           />
@@ -129,11 +120,19 @@ function ShellCutoffSvg({
             textAnchor="middle"
             className="fill-slate-600 text-[9.5px]"
           >
-            Pair Distance r (Å) · Solid: 50-Frame g(r) · Dashed: f_c(r)
+            Pair distance r (Å)
           </text>
         </svg>
       </div>
-    </div>
+      <figcaption className="fig-caption text-[13px]">
+        <span className="fig-num" />
+        <span className="fig-title">{title}.</span> Solid: 50-frame g(r); dashed: smooth cutoff
+        f<sub>c</sub>(r). First peak{' '}
+        <span className="font-mono text-[12px]">{shell.firstPeakA.toFixed(2)} Å</span>, valley{' '}
+        <span className="font-mono text-[12px]">{shell.valleyCenterA.toFixed(2)} Å</span>, second peak{' '}
+        <span className="font-mono text-[12px]">{shell.secondPeakA.toFixed(2)} Å</span>.
+      </figcaption>
+    </figure>
   );
 }
 
@@ -532,12 +531,12 @@ export function StemLatticeView({
   }, [analysis.frameGraphs]);
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[300px_minmax(0,1fr)]">
       {/* Left Control & Parameter Console */}
-      <aside className="flex flex-col gap-3">
-        <section className="border border-slate-200 bg-white p-4">
+      <aside className="flex flex-col gap-7 lg:border-r lg:border-slate-200 lg:pr-8">
+        <section className="border-t pt-4 border-slate-900">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+            <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
               STEM Sequence Transport
             </h2>
             <span className="font-mono text-xs font-semibold text-blue-700 tabular-nums">
@@ -606,7 +605,7 @@ export function StemLatticeView({
                     onClick={() => setFps(rate)}
                     className={`px-1.5 py-0.5 text-[10px] ${
                       fps === rate
-                        ? 'bg-slate-900 text-white'
+                        ? 'bg-blue-600 text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
@@ -619,8 +618,8 @@ export function StemLatticeView({
         </section>
 
         {/* Image Representation & Si Intensity Controls */}
-        <section className="border border-slate-200 bg-white p-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-t pt-4 border-slate-900">
+          <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
             Microscopy Display Mode
           </h2>
           <div className="mt-2.5 grid grid-cols-1 gap-1.5">
@@ -642,10 +641,10 @@ export function StemLatticeView({
                 key={id}
                 type="button"
                 onClick={() => setViewMode(id)}
-                className={`border px-2.5 py-1.5 text-left transition-colors ${
+                className={`border-l-2 py-1.5 pl-3 pr-2 text-left transition-colors ${
                   viewMode === id
-                    ? 'border-blue-600 bg-blue-50 text-blue-900'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-blue-600 bg-blue-50/60 text-blue-900'
+                    : 'border-transparent bg-transparent text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
                 <div className="text-xs font-semibold">{label}</div>
@@ -677,8 +676,8 @@ export function StemLatticeView({
         </section>
 
         {/* Smooth Multi-Frame Cutoff Strategy */}
-        <section className="border border-slate-200 bg-white p-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-t pt-4 border-slate-900">
+          <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
             50-Frame Smooth Cutoff Strategy
           </h2>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
@@ -709,10 +708,10 @@ export function StemLatticeView({
                 key={id}
                 type="button"
                 onClick={() => onUpdateConfig({ cutoffStrategy: id })}
-                className={`border px-2.5 py-2 text-left transition-colors ${
+                className={`border-l-2 py-2 pl-3 pr-2 text-left transition-colors ${
                   config.cutoffStrategy === id
-                    ? 'border-blue-600 bg-blue-50 text-blue-900'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-blue-600 bg-blue-50/60 text-blue-900'
+                    : 'border-transparent bg-transparent text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
                 <div className="text-xs font-semibold">{label}</div>
@@ -820,8 +819,8 @@ export function StemLatticeView({
         </section>
 
         {/* LaTeX Smooth Cutoff Formulation */}
-        <section className="border border-slate-200 bg-slate-50 p-3.5">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-l pl-3.5 py-1 border-slate-300">
+          <h3 className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-600">
             Smooth Cutoff &amp; Shell-Gap Theory
           </h3>
           <MathFormula
@@ -837,8 +836,8 @@ export function StemLatticeView({
         </section>
 
         {/* Species & Bond Overlay Visibility (for Z-Contrast Mode) */}
-        <section className="border border-slate-200 bg-white p-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-t pt-4 border-slate-900">
+          <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
             Z-Contrast Overlays &amp; Counts (Fr {safeFrame + 1})
           </h2>
           <div className="mt-2.5 space-y-2 text-xs text-slate-700">
@@ -874,7 +873,7 @@ export function StemLatticeView({
                   onChange={(e) => setShowBulkC(e.target.checked)}
                 />
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-sky-400" />
+                  <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
                   Bulk + Nbr Carbon (C)
                 </span>
               </span>
@@ -890,7 +889,7 @@ export function StemLatticeView({
                   onChange={(e) => setShowEdgeC(e.target.checked)}
                 />
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  <span className="h-2 w-2 rounded-full bg-[#FB7185]" />
                   Edge Carbon ({analysis.summaryCounts.edgeMaskedPct.toFixed(1)}%)
                 </span>
               </span>
@@ -906,7 +905,7 @@ export function StemLatticeView({
                   onChange={(e) => setShowSi(e.target.checked)}
                 />
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400 ring-1 ring-amber-600" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#FBBF24] ring-1 ring-[#B45309]" />
                   Silicon (Si@C3 / Si@C4)
                 </span>
               </span>
@@ -932,11 +931,11 @@ export function StemLatticeView({
       </aside>
 
       {/* Main Microscopy Stage + 50-Frame Shell Valleys */}
-      <div className="flex flex-col gap-4">
-        <section className="border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
+      <div className="flex flex-col gap-8">
+        <section className="border-t border-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 HAADF-STEM Atomic Lattice Viewport
               </h2>
               <span className="font-mono text-[11px] text-slate-500 tabular-nums">
@@ -982,7 +981,7 @@ export function StemLatticeView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 p-4 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-8 py-4 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
             <div className="relative mx-auto w-full max-w-[520px] self-start border border-slate-800 bg-[#090D14]">
               <canvas
                 ref={canvasRef}
@@ -1029,15 +1028,15 @@ export function StemLatticeView({
               </div>
             </div>
 
-            <div className="flex flex-col justify-between gap-3">
+            <div className="flex flex-col gap-6">
               {/* Explicit C & Si Atom Counts + Calibration KPIs */}
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="border border-slate-200 bg-slate-50/70 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                <div className="border-l pl-3 py-0.5 border-slate-300">
+                  <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-600">
                     Carbon (C) Atom Count
                   </div>
                   <div className="mt-1 flex items-baseline font-mono tabular-nums">
-                    <span className="text-xl font-semibold text-blue-700">
+                    <span className="text-xl font-normal text-slate-900">
                       {currentGraph.counts.totalC.toLocaleString()}
                     </span>
                     <span className="ml-1.5 text-[11px] text-slate-500">
@@ -1050,12 +1049,12 @@ export function StemLatticeView({
                   </div>
                 </div>
 
-                <div className="border border-slate-200 bg-slate-50/70 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                <div className="border-l pl-3 py-0.5 border-slate-300">
+                  <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-600">
                     Silicon (Si) Atom Count
                   </div>
                   <div className="mt-1 flex items-baseline font-mono tabular-nums">
-                    <span className="text-xl font-semibold text-amber-700">
+                    <span className="text-xl font-normal text-slate-900">
                       {currentGraph.counts.totalSi}
                     </span>
                     <span className="ml-1.5 text-[11px] text-slate-500">
@@ -1068,16 +1067,16 @@ export function StemLatticeView({
                   </div>
                 </div>
 
-                <div className="border border-slate-200 bg-slate-50/70 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                <div className="border-l pl-3 py-0.5 border-slate-300">
+                  <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-600">
                     Si@C3 &amp; Si@C4 (50 Fr)
                   </div>
                   <div className="mt-1 flex items-baseline font-mono tabular-nums">
-                    <span className="text-lg font-semibold text-amber-700">
+                    <span className="text-lg font-normal text-slate-900">
                       {analysis.summaryCounts.si3Count}
                     </span>
                     <span className="mx-1 text-slate-400">/</span>
-                    <span className="text-lg font-semibold text-teal-700">
+                    <span className="text-lg font-normal text-slate-900">
                       {analysis.summaryCounts.si4Count}
                     </span>
                     <span className="ml-1.5 text-[11px] text-slate-500">sites</span>
@@ -1088,12 +1087,12 @@ export function StemLatticeView({
                   </div>
                 </div>
 
-                <div className="border border-slate-200 bg-slate-50/70 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                <div className="border-l pl-3 py-0.5 border-slate-300">
+                  <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-600">
                     Empirical Pixel Scale
                   </div>
                   <div className="mt-1 flex items-baseline font-mono tabular-nums">
-                    <span className="text-lg font-semibold text-slate-900">
+                    <span className="text-lg font-normal text-slate-900">
                       {scale.toFixed(4)}
                     </span>
                     <span className="ml-1 text-[11px] text-slate-500">Å/px</span>
@@ -1106,36 +1105,26 @@ export function StemLatticeView({
               </div>
 
               {/* Dual 50-Frame Shell Valley & Smooth f_c(r) Spectrum */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 2xl:grid-cols-2">
                 <ShellCutoffSvg
                   title="C–C 50-Frame Shell Valley"
                   shell={analysis.calibration.ccShell}
                   activeRCut={analysis.effectiveRCutCcA}
                   switchD={config.cutoffSwitchDA}
-                  accentColor="#2563EB"
+                  accentColor="#1E3A5F"
                 />
                 <ShellCutoffSvg
                   title="Si–C 50-Frame Shell Valley"
                   shell={analysis.calibration.sicShell}
                   activeRCut={analysis.effectiveRCutSicA}
                   switchD={config.cutoffSwitchDA}
-                  accentColor="#D97706"
+                  accentColor="#B4690E"
                 />
               </div>
 
               {/* Calibration Histogram */}
-              <div className="border border-slate-200 bg-white">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-1.5">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-800">
-                    C–C Pixel Calibration Spectrum (All 50 Frames)
-                  </h3>
-                  <span className="font-mono text-[10px] text-slate-500 tabular-nums">
-                    r₁ = {analysis.calibration.peakCcPx.toFixed(2)} px · r₂ ={' '}
-                    {analysis.calibration.secondPeakCcPx.toFixed(2)} px (Δ vs √3 ={' '}
-                    {Math.abs(analysis.calibration.secondToFirstRatio - Math.sqrt(3)).toFixed(3)})
-                  </span>
-                </div>
-                <div className="p-2">
+              <figure className="sci-figure m-0">
+                <div>
                   <svg
                     viewBox={`0 0 ${calHistSvg.W} ${calHistSvg.H}`}
                     className="h-auto w-full"
@@ -1147,8 +1136,8 @@ export function StemLatticeView({
                       y={calHistSvg.padT}
                       width={calHistSvg.pW}
                       height={calHistSvg.pH}
-                      fill="#FFFFFF"
-                      stroke="#E2E8F0"
+                      fill="none"
+                      stroke="#E5E5E5"
                     />
                     {calHistSvg.bins.map((b, i) => {
                       const x = calHistSvg.toX(b.distPx) - 3;
@@ -1161,7 +1150,7 @@ export function StemLatticeView({
                           y={y}
                           width={5.5}
                           height={h}
-                          fill="#2563EB"
+                          fill="#1E3A5F"
                           opacity="0.72"
                         />
                       );
@@ -1171,7 +1160,7 @@ export function StemLatticeView({
                       y1={calHistSvg.padT}
                       x2={calHistSvg.toX(analysis.calibration.peakCcPx)}
                       y2={calHistSvg.padT + calHistSvg.pH}
-                      stroke="#D97706"
+                      stroke="#B4690E"
                       strokeWidth="1.4"
                       strokeDasharray="3 2"
                     />
@@ -1189,7 +1178,7 @@ export function StemLatticeView({
                       y1={calHistSvg.padT}
                       x2={calHistSvg.toX(analysis.calibration.secondPeakCcPx)}
                       y2={calHistSvg.padT + calHistSvg.pH}
-                      stroke="#0D9488"
+                      stroke="#0F766E"
                       strokeWidth="1.4"
                       strokeDasharray="3 2"
                     />
@@ -1215,18 +1204,25 @@ export function StemLatticeView({
                     ))}
                   </svg>
                 </div>
-              </div>
+                <figcaption className="fig-caption text-[13px]">
+                  <span className="fig-num" />
+                  <span className="fig-title">C–C pixel calibration spectrum, all 50 frames.</span>{' '}
+                  First and second neighbour peaks at{' '}
+                  <span className="font-mono text-[12px]">r₁ = {analysis.calibration.peakCcPx.toFixed(2)} px</span> and{' '}
+                  <span className="font-mono text-[12px]">r₂ = {analysis.calibration.secondPeakCcPx.toFixed(2)} px</span>; deviation of
+                  r₂/r₁ from √3 is{' '}
+                  <span className="font-mono text-[12px]">
+                    {Math.abs(analysis.calibration.secondToFirstRatio - Math.sqrt(3)).toFixed(3)}
+                  </span>.
+                </figcaption>
+              </figure>
             </div>
           </div>
         </section>
 
         {/* Full 50-Frame Si Coordination Stability Strip */}
-        <section className="border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-800">
-              50-Frame Silicon Population (Total Si, Si@C3 vs. Si@C4)
-            </h3>
-            <div className="flex items-center gap-3 text-[11px] text-slate-600">
+        <figure className="sci-figure m-0 border-t border-slate-300 pt-4">
+          <div className="flex items-center justify-end gap-4 text-[10.5px] text-slate-600">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-0.5 w-3 bg-rose-600" /> Total Si
               </span>
@@ -1236,9 +1232,8 @@ export function StemLatticeView({
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-0.5 w-3 bg-teal-600" /> Si@C4
               </span>
-            </div>
           </div>
-          <div className="p-2">
+          <div className="pt-1">
             <svg
               viewBox={`0 0 ${frameEvolutionSvg.W} ${frameEvolutionSvg.H}`}
               className="h-auto w-full"
@@ -1250,27 +1245,27 @@ export function StemLatticeView({
                 y={frameEvolutionSvg.padT}
                 width={frameEvolutionSvg.pW}
                 height={frameEvolutionSvg.pH}
-                fill="#FFFFFF"
-                stroke="#E2E8F0"
+                fill="none"
+                stroke="#E5E5E5"
               />
               <line
                 x1={frameEvolutionSvg.toX(safeFrame)}
                 y1={frameEvolutionSvg.padT}
                 x2={frameEvolutionSvg.toX(safeFrame)}
                 y2={frameEvolutionSvg.padT + frameEvolutionSvg.pH}
-                stroke="#2563EB"
+                stroke="#1E3A5F"
                 strokeWidth="1.2"
                 strokeDasharray="2 2"
               />
               <path
                 d={frameEvolutionSvg.pathSiTotal}
                 fill="none"
-                stroke="#E11D48"
+                stroke="#A04020"
                 strokeWidth="1.4"
                 strokeDasharray="3 2"
               />
-              <path d={frameEvolutionSvg.pathSi3} fill="none" stroke="#D97706" strokeWidth="1.7" />
-              <path d={frameEvolutionSvg.pathSi4} fill="none" stroke="#0D9488" strokeWidth="1.7" />
+              <path d={frameEvolutionSvg.pathSi3} fill="none" stroke="#B4690E" strokeWidth="1.7" />
+              <path d={frameEvolutionSvg.pathSi4} fill="none" stroke="#0F766E" strokeWidth="1.7" />
               {[0, 12, 24, 36, 49].map((fr) => (
                 <text
                   key={fr}
@@ -1300,7 +1295,13 @@ export function StemLatticeView({
               </text>
             </svg>
           </div>
-        </section>
+          <figcaption className="fig-caption">
+            <span className="fig-num" />
+            <span className="fig-title">Silicon population across the 50-frame sequence.</span> Total Si
+            count together with three-fold (Si@C3) and four-fold (Si@C4) coordinated sites; the vertical
+            rule marks the frame shown in the viewport.
+          </figcaption>
+        </figure>
       </div>
     </div>
   );
