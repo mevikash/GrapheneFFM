@@ -1,0 +1,8 @@
+{
+  "name": "Graphene Force-Field Discovery Lab",
+  "description": "Interactive atomic-resolution HAADF-STEM analysis, interatomic potential discovery (PMF/Morse & Denoising Score Matching), Langevin MD validation, and Si dopant dynamics on 50-frame Si-doped graphene microscopy data.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
