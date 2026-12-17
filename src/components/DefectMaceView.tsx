@@ -1078,7 +1078,7 @@ export function DefectMaceView({
     }
   };
 
-  const mdBondColors = ['#10B981', '#2563EB', '#F59E0B', '#F43F5E'];
+  const mdBondColors = ['#2C4C3B', '#1E3A5F', '#B4690E', '#A04020'];
   const mdBondLines = mdResult.trackedBonds.map((b, idx) => ({
     id: `md-b-${b.neighborLocalIdx}`,
     label: `#${b.neighborLocalIdx} (${b.species}, ${verdictStyle(b.verdict).label})`,
@@ -1095,9 +1095,9 @@ export function DefectMaceView({
     (provider === 'anthropic' && llmStatus?.anthropicConfigured);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-10">
       {/* Optional MACE-MCP Layer Control Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-slate-300 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-semibold text-slate-900">
             Optional MACE-MCP + BYO-LLM Defect Supplement
@@ -1131,7 +1131,7 @@ export function DefectMaceView({
             <button
               type="button"
               onClick={onResetWorkflow}
-              className="inline-flex items-center gap-1 border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
             >
               <Trash2 className="h-3 w-3" />
               <span>Clear Traces &amp; Boxes</span>
@@ -1140,12 +1140,12 @@ export function DefectMaceView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[355px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[330px_minmax(0,1fr)]">
         {/* Left Sidebar: All-Si Molecular Environments (No 3-Object Cap) + Supercell Controls + Math */}
-        <aside className="flex flex-col gap-3">
-          <section className="border border-slate-200 bg-white p-4">
+        <aside className="flex flex-col gap-7 lg:border-r lg:border-slate-200 lg:pr-8">
+          <section className="border-t pt-4 border-slate-900">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 All Si Environments ({filteredFrameSites.length}/{frameOutliers.length})
               </h2>
               <span className="font-mono text-xs font-semibold text-blue-700 tabular-nums">
@@ -1179,7 +1179,7 @@ export function DefectMaceView({
                     onClick={() => setEnvFilter(cls.id)}
                     className={`border px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
                       envFilter === cls.id
-                        ? 'border-slate-900 bg-slate-900 text-white'
+                        ? 'border-blue-600 bg-blue-600 text-white'
                         : 'border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -1194,7 +1194,7 @@ export function DefectMaceView({
               <button
                 type="button"
                 onClick={handleSelectFrameOddities}
-                className="border border-slate-200 bg-white px-2 py-1 text-[10.5px] font-medium text-slate-700 hover:bg-slate-50"
+                className="border border-slate-300 bg-transparent px-2 py-1 text-[10.5px] font-medium text-slate-700 hover:border-slate-900"
               >
                 + Fr Oddities
               </button>
@@ -1228,10 +1228,10 @@ export function DefectMaceView({
                 return (
                   <div
                     key={o.key}
-                    className={`flex items-start gap-2 border p-2 text-[11px] transition-colors ${
+                    className={`flex items-start gap-2 border-l-2 py-1.5 pl-2.5 pr-2 text-[11px] transition-colors ${
                       isSel
-                        ? 'border-blue-600 bg-blue-50 text-slate-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-blue-600 bg-blue-50/60 text-slate-900'
+                        : 'border-transparent bg-transparent text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
                     <input
@@ -1277,9 +1277,9 @@ export function DefectMaceView({
           </section>
 
           {/* Atomic-MCP Supercell Extraction & xy-Lock Controls */}
-          <section className="border border-slate-200 bg-white p-4">
+          <section className="border-t pt-4 border-slate-900">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 MCP Supercell &amp; xy-Lock
               </h2>
               <span className="inline-flex items-center gap-1 border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-700">
@@ -1364,8 +1364,8 @@ export function DefectMaceView({
           </section>
 
           {/* Formal KaTeX Physics */}
-          <section className="border border-slate-200 bg-slate-50 p-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+          <section className="border-l pl-4 py-1 border-slate-300">
+            <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
               MACE Cluster &amp; z-Relaxation Math
             </h2>
             <div className="mt-2 space-y-2 text-[11px] text-slate-700 [&_.katex]:!text-[0.75rem]">
@@ -1390,10 +1390,10 @@ export function DefectMaceView({
         {/* Main Column */}
         <div className="flex min-w-0 flex-col gap-4">
           {/* Wide-View HAADF-STEM Context Map (with Interactive User/Agent Bounding Boxes) + Zoomed MACE Panel */}
-          <section className="border border-slate-200 bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
+          <section className="border-t border-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+                <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                   Wide-View ROI Bounding Boxes &amp; Defect-Zoom xy-Locked Supercell
                 </h2>
                 <p className="mt-0.5 text-[11px] text-slate-500">
@@ -1407,7 +1407,7 @@ export function DefectMaceView({
                   className={`inline-flex items-center gap-1 border px-2.5 py-1 font-sans text-[11px] font-medium ${
                     drawBoxMode
                       ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      : 'border-slate-300 bg-transparent text-slate-700 hover:border-slate-900'
                   }`}
                 >
                   <Box className="h-3.5 w-3.5" />
@@ -1420,7 +1420,7 @@ export function DefectMaceView({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-4 py-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               {/* Wide-View Frame + Bounding Box Draw Surface */}
               <div className="flex flex-col gap-2">
                 <div className="border border-slate-800 bg-[#070B14]">
@@ -1450,7 +1450,7 @@ export function DefectMaceView({
                 </div>
 
                 {/* Active Frame Bounding Boxes List */}
-                <div className="max-h-[120px] space-y-1 overflow-y-auto border border-slate-200 bg-slate-50 p-2">
+                <div className="max-h-[120px] space-y-1 overflow-y-auto border-l pl-2.5 py-0.5 border-slate-300">
                   {frameBoxes.length === 0 ? (
                     <div className="text-[11px] text-slate-500">
                       No bounding boxes drawn on Frame {frameIdx + 1} yet. Drag on the wide-view map above or let the MCP agent draw boxes.
@@ -1516,10 +1516,10 @@ export function DefectMaceView({
                   />
                 </div>
 
-                <div className="overflow-x-auto border border-slate-200">
-                  <table className="w-full border-collapse text-left text-[11px]">
+                <div className="overflow-x-auto">
+                  <table className="booktabs">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+                      <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
                         <th className="px-2.5 py-1.5 font-medium">Neighbor</th>
                         <th className="px-2 py-1.5 text-right font-medium">r_2D</th>
                         <th className="px-2 py-1.5 text-right font-medium">r_3D</th>
@@ -1527,7 +1527,7 @@ export function DefectMaceView({
                         <th className="px-2.5 py-1.5 text-right font-medium">Verdict</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
+                    <tbody className=" font-mono tabular-nums">
                       {relaxation.anchorBonds.map((b) => {
                         const st = verdictStyle(b.verdict);
                         return (
@@ -1558,12 +1558,12 @@ export function DefectMaceView({
           </section>
 
           {/* Provider-Independent BYO-LLM + Streaming SSE Agentic Workflow */}
-          <section className="border border-slate-200 bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+          <section className="border-t border-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
               <div className="flex items-center gap-2">
                 <Bot className="h-4 w-4 text-blue-600" aria-hidden="true" />
                 <div>
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+                  <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                     Provider-Independent LLM + Atomic-MCP Streaming Workflow (SSE)
                   </h2>
                   <p className="mt-0.5 text-[11px] text-slate-500">
@@ -1588,7 +1588,7 @@ export function DefectMaceView({
               </div>
             </div>
 
-            <div className="p-4">
+            <div className="py-4">
               {/* BYO-LLM Provider, Model, Endpoint URL */}
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
                 <div>
@@ -1599,7 +1599,7 @@ export function DefectMaceView({
                     id="llm-provider-select"
                     value={provider}
                     onChange={(e) => handleProviderChange(e.target.value as LlmProviderId)}
-                    className="mt-1 h-9 w-full border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                    className="mt-1 h-9 w-full border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
                   >
                     {(Object.keys(PROVIDER_DEFAULTS) as LlmProviderId[]).map((pid) => (
                       <option key={pid} value={pid}>
@@ -1619,7 +1619,7 @@ export function DefectMaceView({
                     value={modelName}
                     onChange={(e) => setModelName(e.target.value)}
                     placeholder="e.g., gpt-4o-mini, claude-sonnet-4-20250514, qwen2.5:14b"
-                    className="mt-1 h-9 w-full border border-slate-200 bg-slate-50 px-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                    className="mt-1 h-9 w-full border border-slate-300 bg-white px-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
                   />
                 </div>
 
@@ -1637,7 +1637,7 @@ export function DefectMaceView({
                         ? 'Google GenAI default'
                         : PROVIDER_DEFAULTS[provider].baseUrl
                     }
-                    className="mt-1 h-9 w-full border border-slate-200 bg-slate-50 px-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                    className="mt-1 h-9 w-full border border-slate-300 bg-white px-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
                   />
                 </div>
               </div>
@@ -1650,7 +1650,7 @@ export function DefectMaceView({
                   onChange={(e) => setAgentObjective(e.target.value)}
                   placeholder="Optional investigation note (e.g., verify strained Si–C bridges & draw bounding box around pore edge)"
                   aria-label="Atomic-MCP agent investigation note"
-                  className="h-9 flex-1 border border-slate-200 bg-slate-50 px-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                  className="h-9 flex-1 border border-slate-300 bg-white px-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
                 />
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1740,7 +1740,7 @@ export function DefectMaceView({
                         'application/json'
                       )
                     }
-                    className="inline-flex items-center gap-1 border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
                   >
                     <Download className="h-3 w-3" />
                     <span>Traces JSON</span>
@@ -1754,7 +1754,7 @@ export function DefectMaceView({
                         'text/csv'
                       )
                     }
-                    className="inline-flex items-center gap-1 border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
                   >
                     <Download className="h-3 w-3" />
                     <span>All Si Objects CSV</span>
@@ -1768,7 +1768,7 @@ export function DefectMaceView({
                         'text/csv'
                       )
                     }
-                    className="inline-flex items-center gap-1 border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
                   >
                     <Download className="h-3 w-3" />
                     <span>ROI Boxes CSV</span>
@@ -1789,7 +1789,7 @@ export function DefectMaceView({
                   {agentRuns.slice(0, 8).map((run) => (
                     <div
                       key={run.runId}
-                      className="min-w-0 space-y-2.5 border border-slate-200 bg-slate-50 p-3.5"
+                      className="min-w-0 space-y-2.5 border-l pl-3.5 py-1 border-slate-300"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
@@ -1820,7 +1820,7 @@ export function DefectMaceView({
                       </div>
 
                       {run.finalNarrative && (
-                        <div className="border border-slate-200 bg-white p-2.5 text-xs leading-relaxed text-slate-800 break-words">
+                        <div className="border-t pt-2.5 text-xs leading-relaxed text-slate-800 break-words border-slate-300">
                           {run.finalNarrative.split(/(\$[^$]+\$)/g).map((seg, i) =>
                             seg.startsWith('$') && seg.endsWith('$') && seg.length > 2 ? (
                               <MathFormula key={i} latex={seg.slice(1, -1)} />
@@ -1849,7 +1849,7 @@ export function DefectMaceView({
 
                       <div className="space-y-1.5">
                         {run.turns.map((step) => (
-                          <div key={step.turn} className="border border-slate-200 bg-white p-2 text-[11px]">
+                          <div key={step.turn} className="border-t pt-2 text-[11px] border-slate-300">
                             <div className="flex items-center justify-between font-mono text-[10px] font-semibold text-slate-700">
                               <span>TURN {step.turn}</span>
                               <span>{step.calls.length} MCP call(s)</span>
@@ -1860,7 +1860,7 @@ export function DefectMaceView({
                               </p>
                             )}
                             {step.calls.map((c, cIdx) => (
-                              <div key={cIdx} className="mt-1.5 border border-slate-200 bg-slate-50 p-1.5">
+                              <div key={cIdx} className="mt-1.5 border-l pl-2 py-0.5 border-slate-300">
                                 <div className="font-mono text-[10.5px] font-semibold text-blue-700 break-all">
                                   mcp::{c.tool}({JSON.stringify(c.arguments)})
                                 </div>
@@ -1880,7 +1880,7 @@ export function DefectMaceView({
           </section>
 
           {/* 3 Diagnostic Physics Charts */}
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-8 xl:grid-cols-3">
             <ScientificLineChart
               title="MACE z-Only Relaxation (FIRE)"
               subtitle="Max |F_z| (eV/Å) & Si pyramidal height Δz (Å) vs step"
@@ -1892,14 +1892,14 @@ export function DefectMaceView({
                 {
                   id: 'fz',
                   label: 'max |F_z| (eV/Å)',
-                  color: '#2563EB',
+                  color: '#1E3A5F',
                   strokeWidth: 2.0,
                   points: relaxation.trace.map((t) => ({ x: t.step, y: t.maxFzEvA })),
                 },
                 {
                   id: 'dz',
                   label: 'Si Δz (Å)',
-                  color: '#D97706',
+                  color: '#B4690E',
                   strokeWidth: 2.0,
                   points: relaxation.trace.map((t) => ({ x: t.step, y: Math.abs(t.siDzA) })),
                 },
@@ -1936,14 +1936,14 @@ export function DefectMaceView({
                 {
                   id: 'asym',
                   label: 'Asymmetric Si Outliers',
-                  color: '#F43F5E',
+                  color: '#A04020',
                   strokeWidth: 2.0,
                   points: allFramesOutliers.map((f) => ({ x: f.frame, y: f.asymmetricSiCount })),
                 },
                 {
                   id: 'pore-si',
                   label: 'Pore-Adjacent Si',
-                  color: '#0D9488',
+                  color: '#0F766E',
                   strokeWidth: 2.0,
                   points: allFramesOutliers.map((f) => ({ x: f.frame, y: f.poreEdgeSiCount })),
                 },
@@ -1955,19 +1955,19 @@ export function DefectMaceView({
           </div>
 
           {/* Python Atomic-MCP + MACE/ASE Code Viewer */}
-          <section className="border border-slate-200 bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
+          <section className="border-t border-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Terminal className="h-4 w-4 text-slate-700" aria-hidden="true" />
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+                <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                   Python Atomic-MCP Server &amp; Batch Runner
                 </h2>
-                <div className="flex border border-slate-200 bg-slate-50">
+                <div className="flex border border-slate-300">
                   <button
                     type="button"
                     onClick={() => setPyTab('mcp')}
                     className={`px-2.5 py-1 text-[11px] font-medium ${
-                      pyTab === 'mcp' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                      pyTab === 'mcp' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     atomic_mcp_server.py
@@ -1976,7 +1976,7 @@ export function DefectMaceView({
                     type="button"
                     onClick={() => setPyTab('agent')}
                     className={`px-2.5 py-1 text-[11px] font-medium ${
-                      pyTab === 'agent' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                      pyTab === 'agent' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     agentic_mace_loop.py
@@ -1988,7 +1988,7 @@ export function DefectMaceView({
                 <button
                   type="button"
                   onClick={handleCopyPython}
-                  className="inline-flex items-center gap-1.5 border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 border border-slate-300 bg-transparent px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-900"
                 >
                   {copiedPy ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                   <span>{copiedPy ? 'Copied' : 'Copy'}</span>
@@ -2004,7 +2004,7 @@ export function DefectMaceView({
               </div>
             </div>
 
-            <pre className="max-h-[340px] overflow-auto bg-[#0F172A] p-4 font-mono text-[11px] leading-relaxed text-slate-200">
+            <pre className="max-h-[340px] overflow-auto bg-[#F3F1EC] p-4 font-mono text-[11px] leading-relaxed text-slate-800 border-l border-slate-300">
               <code>{activePySource}</code>
             </pre>
           </section>

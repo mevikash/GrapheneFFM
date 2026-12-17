@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BarChart3, Check, Copy, Download, FileCode2 } from 'lucide-react';
+import { Check, Copy, Download } from 'lucide-react';
 import pyAgenticLoop from '../../python/agentic_mace_loop.py?raw';
 import pyAtomicMcp from '../../python/atomic_mcp_server.py?raw';
 import pyBenchmarks from '../../python/graphene_lab/benchmarks.py?raw';
@@ -139,14 +139,13 @@ export function BenchmarksView({
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-10">
       {/* Comparative Benchmark Histogram: Isolated Analytical Tools vs. Partial k/N LLM+MACE Supplement */}
-      <section className="border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+      <section className="border-t border-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3">
           <div>
             <div className="flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-sky-700" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 Comparative Benchmark Histogram · Isolated Tools vs. LLM + MACE-MCP Supplement
               </h2>
             </div>
@@ -174,13 +173,13 @@ export function BenchmarksView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex border border-slate-200 bg-slate-50 text-[11px]">
+            <div className="flex border border-slate-300 text-[11px]">
               <button
                 type="button"
                 onClick={() => setScoreMetricMode('global')}
                 className={`px-2.5 py-1 font-medium ${
                   scoreMetricMode === 'global'
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-blue-600 text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -191,7 +190,7 @@ export function BenchmarksView({
                 onClick={() => setScoreMetricMode('oddity')}
                 className={`px-2.5 py-1 font-medium ${
                   scoreMetricMode === 'oddity'
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-blue-600 text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -201,11 +200,11 @@ export function BenchmarksView({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 py-4 lg:grid-cols-2">
           {/* Histogram 1: Per-Tool Comparative Score Bars */}
-          <div className="border border-slate-200 bg-slate-50/70 p-3">
+          <figure className="sci-figure m-0">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="font-semibold text-slate-800">
+              <span className="kicker">
                 Analytical Tool Accuracy Comparison (0–100%)
               </span>
               <div className="flex items-center gap-3 text-[10.5px]">
@@ -230,7 +229,7 @@ export function BenchmarksView({
                 const y = 190 - (tick / 100) * 160;
                 return (
                   <g key={tick}>
-                    <line x1={42} y1={y} x2={546} y2={y} stroke="#E2E8F0" strokeWidth={1} />
+                    <line x1={42} y1={y} x2={546} y2={y} stroke="#E5E5E5" strokeWidth={1} />
                     <text
                       x={36}
                       y={y + 3}
@@ -272,7 +271,7 @@ export function BenchmarksView({
 
                 return (
                   <g key={tool.toolId}>
-                    <rect x={groupX} y={isoY} width={barW} height={isoH} fill="#475569" rx={2} />
+                    <rect x={groupX} y={isoY} width={barW} height={isoH} fill="#525252" />
                     <text
                       x={groupX + barW / 2}
                       y={isoY - 4}
@@ -289,8 +288,8 @@ export function BenchmarksView({
                           y={suppY}
                           width={barW}
                           height={suppH}
-                          fill="#0284C7"
-                          rx={2}
+                          fill="#3B6E8C"
+                         
                         />
                         <text
                           x={groupX + barW + 5 + barW / 2}
@@ -307,10 +306,10 @@ export function BenchmarksView({
                         y={suppY}
                         width={barW}
                         height={suppH}
-                        fill="#CBD5E1"
-                        stroke="#94A3B8"
+                        fill="#D4D0C8"
+                        stroke="#9E9B93"
                         strokeDasharray="3 2"
-                        rx={2}
+                       
                       />
                     )}
 
@@ -332,12 +331,17 @@ export function BenchmarksView({
                   : 'Run MACE & MCP Agent on selected oddities or ROI boxes to compare supplemented lift'}
               </text>
             </svg>
-          </div>
+            <figcaption className="fig-caption text-[13px]">
+              <span className="fig-num" />
+              <span className="fig-title">Analytical tool accuracy, 0–100 %.</span> Each tool scored in
+              isolation and with the LLM MACE-MCP supplement ({benchmarks.reviewedCount}/{benchmarks.totalSiSites} sites reviewed).
+            </figcaption>
+          </figure>
 
           {/* Histogram 2: Per-Site Bond-Confidence Distribution across ALL N Si Sites */}
-          <div className="border border-slate-200 bg-slate-50/70 p-3">
+          <figure className="sci-figure m-0">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="font-semibold text-slate-800">
+              <span className="kicker">
                 Per-Site Classification Confidence Histogram ({benchmarks.totalSiSites} Total Si Sites)
               </span>
               <span className="font-mono text-[10.5px] text-slate-500 tabular-nums">
@@ -356,7 +360,7 @@ export function BenchmarksView({
                 const val = Math.round(frac * maxBinCount);
                 return (
                   <g key={frac}>
-                    <line x1={46} y1={y} x2={546} y2={y} stroke="#E2E8F0" strokeWidth={1} />
+                    <line x1={46} y1={y} x2={546} y2={y} stroke="#E5E5E5" strokeWidth={1} />
                     <text
                       x={40}
                       y={y + 3}
@@ -379,7 +383,7 @@ export function BenchmarksView({
 
                 return (
                   <g key={bin.label}>
-                    <rect x={groupX} y={isoY} width={barW} height={isoH} fill="#475569" rx={2} />
+                    <rect x={groupX} y={isoY} width={barW} height={isoH} fill="#525252" />
                     <text
                       x={groupX + barW / 2}
                       y={isoY - 4}
@@ -394,8 +398,8 @@ export function BenchmarksView({
                       y={suppY}
                       width={barW}
                       height={suppH}
-                      fill={benchmarks.hasAgentSupplement ? '#059669' : '#CBD5E1'}
-                      rx={2}
+                      fill={benchmarks.hasAgentSupplement ? '#2C4C3B' : '#D4D0C8'}
+                     
                     />
                     <text
                       x={groupX + barW + 5 + barW / 2}
@@ -424,14 +428,19 @@ export function BenchmarksView({
                 Bond Confidence Bin across All 50 Frames (Dark: Isolated · Green: With {benchmarks.reviewedCount} Reviewed Sites)
               </text>
             </svg>
-          </div>
+            <figcaption className="fig-caption text-[13px]">
+              <span className="fig-num" />
+              <span className="fig-title">Per-site classification confidence across all {benchmarks.totalSiSites} Si sites.</span>{' '}
+              {benchmarks.reviewedCount} sites upgraded by MACE z-relaxation.
+            </figcaption>
+          </figure>
         </div>
 
         {/* Detailed Per-Tool Score Comparison Table */}
         <div className="overflow-x-auto border-t border-slate-200">
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="booktabs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[10.5px] uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-slate-200 text-[10.5px] uppercase tracking-wider text-slate-500">
                 <th className="px-4 py-2 font-medium">Analytical Tool</th>
                 <th className="px-3 py-2 font-medium">Method Family</th>
                 <th className="px-3 py-2 text-right font-medium">Isolated (All Si)</th>
@@ -443,7 +452,7 @@ export function BenchmarksView({
                 <th className="px-3 py-2 text-right font-medium">Net Δ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="">
               {benchmarks.toolScores.map((tool) => (
                 <tr key={tool.toolId} className="hover:bg-slate-50">
                   <td className="px-4 py-2.5 font-semibold text-slate-900">
@@ -480,10 +489,10 @@ export function BenchmarksView({
       </section>
 
       {/* 5-Check Validation Matrix */}
-      <section className="border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-3">
+      <section className="border-t border-slate-900">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 py-3">
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+            <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
               Independent Validation &amp; Multi-Model Sanity Checks
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -530,7 +539,7 @@ export function BenchmarksView({
                   </span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-1 gap-1.5 border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] sm:grid-cols-2 tabular-nums">
+                <div className="mt-3 grid grid-cols-1 gap-1.5 border-l px-3 py-2 font-mono text-[11px] sm:grid-cols-2 tabular-nums border-slate-300">
                   <div>
                     <span className="block font-sans text-[10px] uppercase text-slate-400">
                       Observed ({check.metricLabel})
@@ -554,9 +563,9 @@ export function BenchmarksView({
 
       {/* Split Generalization + Published Potential Benchmarks */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <section className="border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-4 py-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-t border-slate-900">
+          <div className="border-b border-slate-200 py-2.5">
+            <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
               Temporal Frame-Split Generalization
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -564,8 +573,8 @@ export function BenchmarksView({
             </p>
           </div>
 
-          <div className="p-4">
-            <table className="w-full border-collapse text-xs">
+          <div className="py-4">
+            <table className="booktabs">
               <thead>
                 <tr className="border-b border-slate-200 text-[10.5px] uppercase tracking-wider text-slate-500">
                   <th className="py-1.5 text-left font-medium">Quantity</th>
@@ -573,7 +582,7 @@ export function BenchmarksView({
                   <th className="py-1.5 text-right font-medium">Test ({frameSplit.testFrames})</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
+              <tbody className=" font-mono tabular-nums">
                 <tr>
                   <td className="py-2 font-sans text-slate-700">C–C r₀ (Å)</td>
                   <td className="py-2 text-right text-slate-900">
@@ -605,13 +614,13 @@ export function BenchmarksView({
             </table>
 
             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3 font-mono tabular-nums">
-              <div className="border border-slate-200 bg-slate-50 p-2">
+              <div className="border-l pl-2.5 py-0.5 border-slate-300">
                 <div className="font-sans text-[10px] uppercase text-slate-500">Drift |Δr₀|</div>
                 <div className="mt-0.5 text-sm font-semibold text-emerald-700">
                   {frameSplit.deltaR0A.toFixed(3)} Å
                 </div>
               </div>
-              <div className="border border-slate-200 bg-slate-50 p-2">
+              <div className="border-l pl-2.5 py-0.5 border-slate-300">
                 <div className="font-sans text-[10px] uppercase text-slate-500">Held-Out g(r) R²</div>
                 <div className="mt-0.5 text-sm font-semibold text-blue-700">
                   {frameSplit.grCorrelationR2.toFixed(3)}
@@ -619,7 +628,7 @@ export function BenchmarksView({
               </div>
             </div>
 
-            <div className="mt-3 border border-slate-200 bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-600">
+            <div className="mt-3 border-l pl-3 py-0.5 text-[11px] leading-relaxed text-slate-600 border-slate-300">
               <strong className="text-slate-800">Static Pages &amp; Python Package:</strong> Built{' '}
               <code className="font-mono text-[10.5px]">index.html</code> works directly on GitHub
               Pages, while the entire codebase is mirrored in pure Python under{' '}
@@ -628,17 +637,17 @@ export function BenchmarksView({
           </div>
         </section>
 
-        <section className="border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-4 py-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-t border-slate-900">
+          <div className="border-b border-slate-200 py-2.5">
+            <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
               DFT-PBE, Bond-Order &amp; Neural Potential Benchmarks
             </h2>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="booktabs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[10.5px] uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-200 text-[10.5px] uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-2 font-medium">Reference / Model</th>
                   <th className="px-3 py-2 font-medium">Method</th>
                   <th className="whitespace-nowrap px-3 py-2 font-medium">r₀(C–C)</th>
@@ -647,7 +656,7 @@ export function BenchmarksView({
                   <th className="whitespace-nowrap px-3 py-2 font-medium">k_SiC / k_CC</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="">
                 {literatureRows.map((row, idx) => (
                   <tr
                     key={row.source}
@@ -681,12 +690,11 @@ export function BenchmarksView({
       </div>
 
       {/* Comprehensive Exports & Full Python Repository Code Browser */}
-      <section className="border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
+      <section className="border-t border-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
           <div>
             <div className="flex items-center gap-2">
-              <FileCode2 className="h-4 w-4 text-slate-700" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 Full Converted Python Repository &amp; Quantitative Exports
               </h2>
             </div>
@@ -726,7 +734,7 @@ export function BenchmarksView({
                   'application/json'
                 )
               }
-              className="inline-flex items-center gap-1 border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-800 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2.5 py-1 font-medium text-slate-800 hover:border-slate-900"
             >
               <Download className="h-3 w-3" />
               Traces ({agentRuns.length}) .json
@@ -740,7 +748,7 @@ export function BenchmarksView({
                   'text/csv'
                 )
               }
-              className="inline-flex items-center gap-1 border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-800 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2.5 py-1 font-medium text-slate-800 hover:border-slate-900"
             >
               <Download className="h-3 w-3" />
               All {siCatalog.totalSiSites} Si Sites .csv
@@ -754,7 +762,7 @@ export function BenchmarksView({
                   'text/csv'
                 )
               }
-              className="inline-flex items-center gap-1 border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-800 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2.5 py-1 font-medium text-slate-800 hover:border-slate-900"
             >
               <Download className="h-3 w-3" />
               ROI Boxes ({boundingBoxes.length}) .csv
@@ -768,7 +776,7 @@ export function BenchmarksView({
                   'text/csv'
                 )
               }
-              className="inline-flex items-center gap-1 border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-800 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2.5 py-1 font-medium text-slate-800 hover:border-slate-900"
             >
               <Download className="h-3 w-3" />
               Benchmarks .csv
@@ -776,7 +784,7 @@ export function BenchmarksView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2">
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="python-repo-file-select" className="text-[11px] font-medium text-slate-700">
               Repository File ({fileEntries.length} modules):
@@ -799,7 +807,7 @@ export function BenchmarksView({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 border border-slate-300 bg-transparent px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-900"
             >
               {copied ? (
                 <>
@@ -824,7 +832,7 @@ export function BenchmarksView({
           </div>
         </div>
 
-        <pre className="max-h-[400px] overflow-auto bg-[#0F172A] p-4 font-mono text-[11.5px] leading-relaxed text-slate-200">
+        <pre className="max-h-[400px] overflow-auto bg-[#F3F1EC] p-4 font-mono text-[11.5px] leading-relaxed text-slate-800 border-l border-slate-300">
           <code>{activeFile.content}</code>
         </pre>
       </section>

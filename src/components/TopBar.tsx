@@ -1,5 +1,3 @@
-import { Download } from 'lucide-react';
-
 export type LabTab =
   | 'stem'
   | 'mace'
@@ -16,13 +14,13 @@ interface TopBarProps {
   frameCount?: number;
 }
 
-const TABS: { id: LabTab; label: string }[] = [
-  { id: 'stem', label: 'STEM & Lattice' },
-  { id: 'mace', label: 'MACE & MCP Agent' },
-  { id: 'potentials', label: 'Potentials & LLM Tune' },
-  { id: 'md', label: 'MD Validation' },
-  { id: 'dynamics', label: 'Si Dynamics' },
-  { id: 'benchmarks', label: 'Benchmarks & Code' },
+export const TABS: { id: LabTab; label: string; numeral: string }[] = [
+  { id: 'stem', label: 'STEM & Lattice', numeral: 'I' },
+  { id: 'mace', label: 'MACE & MCP Agent', numeral: 'II' },
+  { id: 'potentials', label: 'Potentials & LLM Tune', numeral: 'III' },
+  { id: 'md', label: 'MD Validation', numeral: 'IV' },
+  { id: 'dynamics', label: 'Si Dynamics', numeral: 'V' },
+  { id: 'benchmarks', label: 'Benchmarks & Code', numeral: 'VI' },
 ];
 
 export function TopBar({
@@ -33,32 +31,24 @@ export function TopBar({
   frameCount,
 }: TopBarProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-        {/* Zone 1: Brand Identity */}
-        <div className="flex min-w-0 items-center gap-3">
-          <div
-            aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center border border-slate-300 bg-slate-900 text-xs font-mono font-semibold text-white"
-          >
-            Si
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold tracking-tight text-slate-900">
-              Graphene Force-Field Lab
-            </h1>
-            <p className="hidden truncate font-mono text-[11px] text-slate-500 sm:block tabular-nums">
-              3DStack13-1 · {frameCount ?? 50} STEM frames
-              {fovNm ? ` · ${fovNm.toFixed(2)} nm FOV` : ''}
-            </p>
-          </div>
+    <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-[#FAF9F6]">
+      <div className="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-6 px-5 sm:px-8">
+        {/* Serif masthead wordmark */}
+        <div className="flex min-w-0 items-baseline gap-3">
+          <span className="whitespace-nowrap font-serif text-lg font-semibold tracking-[-0.01em] text-[#1A1A1A] sm:text-[19px]">
+            Graphene <span className="font-normal italic text-[#525252]">Force-Field Lab</span>
+          </span>
+          <span className="hidden truncate font-mono text-[11px] text-[#6E6E6E] tabular-nums xl:inline">
+            3DStack13-1 · {frameCount ?? 50} frames
+            {fovNm ? ` · ${fovNm.toFixed(2)} nm` : ''}
+          </span>
         </div>
 
-        {/* Zone 2: Primary Navigation Tabs */}
+        {/* Section navigation */}
         <nav
-          aria-label="Analysis workstations"
+          aria-label="Analysis sections"
           role="tablist"
-          className="hidden items-center gap-0.5 lg:flex"
+          className="hidden items-center gap-5 text-[13px] lg:flex xl:gap-6"
         >
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -69,36 +59,33 @@ export function TopBar({
                 type="button"
                 aria-selected={isActive}
                 onClick={() => onSelectTab(tab.id)}
-                className={`whitespace-nowrap border-b-2 px-2 py-4 text-[11.5px] font-medium transition-colors xl:px-2.5 xl:text-xs ${
-                  isActive
-                    ? 'border-blue-600 text-blue-700'
-                    : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                className={`relative inline-flex h-14 items-center whitespace-nowrap transition-colors ${
+                  isActive ? 'font-medium text-[#1E3A5F]' : 'text-[#525252] hover:text-[#1A1A1A]'
                 }`}
               >
                 {tab.label}
+                {isActive && (
+                  <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[#1E3A5F]" />
+                )}
               </button>
             );
           })}
         </nav>
 
-        {/* Zone 3: Single Primary Action */}
-        <div className="flex shrink-0 items-center">
-          <button
-            type="button"
-            onClick={onExportJson}
-            className="inline-flex items-center gap-1.5 border border-blue-600 bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Export Report</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onExportJson}
+          className="shrink-0 whitespace-nowrap border border-[#1A1A1A] px-3.5 py-1.5 text-[12px] font-medium text-[#1A1A1A] transition-colors hover:border-[#1E3A5F] hover:bg-[#1E3A5F] hover:text-white"
+        >
+          Export Report
+        </button>
       </div>
 
-      {/* Responsive Tablet/Mobile Tab Strip */}
+      {/* Compact tablet / mobile navigation */}
       <nav
-        aria-label="Analysis workstations mobile"
+        aria-label="Analysis sections mobile"
         role="tablist"
-        className="flex overflow-x-auto border-t border-slate-200 bg-slate-50 px-2 lg:hidden"
+        className="flex items-center gap-5 overflow-x-auto border-t border-[#E5E5E5] px-5 lg:hidden"
       >
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -109,10 +96,10 @@ export function TopBar({
               type="button"
               aria-selected={isActive}
               onClick={() => onSelectTab(tab.id)}
-              className={`shrink-0 whitespace-nowrap border-b-2 px-2.5 py-2 text-[11px] font-medium transition-colors ${
+              className={`shrink-0 whitespace-nowrap border-b-[1.5px] py-2.5 text-xs transition-colors ${
                 isActive
-                  ? 'border-blue-600 text-blue-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-[#1E3A5F] font-medium text-[#1E3A5F]'
+                  : 'border-transparent text-[#525252] hover:text-[#1A1A1A]'
               }`}
             >
               {tab.label}

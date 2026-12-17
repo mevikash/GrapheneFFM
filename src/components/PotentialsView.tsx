@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Sparkles, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import { evaluateMorseF, evaluateMorseU } from '../physics/pmfMorse';
 import type { AnalysisConfig, FullAnalysisResult } from '../physics/types';
 import { MathFormula } from './MathFormula';
@@ -132,15 +132,15 @@ export function PotentialsView({
     };
 
     if (focus === 'overview') {
-      addMorsePair('cc', 'C–C', ccPmf, '#2563EB');
-      addMorsePair('sic3', 'Si@C3', sic3Pmf, '#D97706');
-      addMorsePair('sic4', 'Si@C4', sic4Pmf, '#0D9488', 1.8);
-      addMorsePair('sisi', 'Si–Si', sisiPmf, '#E11D48', 1.8);
+      addMorsePair('cc', 'C–C', ccPmf, '#1E3A5F');
+      addMorsePair('sic3', 'Si@C3', sic3Pmf, '#B4690E');
+      addMorsePair('sic4', 'Si@C4', sic4Pmf, '#0F766E', 1.8);
+      addMorsePair('sisi', 'Si–Si', sisiPmf, '#A04020', 1.8);
       if (showNnp) {
         uL.push({
           id: 'u-nnp-sic',
           label: 'Si–C BP-NNP',
-          color: '#0F172A',
+          color: '#1A1A1A',
           dashed: true,
           strokeWidth: 2.0,
           points: neuralPotential.sicCurve.points.map((p) => ({ x: p.r, y: p.uNnp })),
@@ -148,7 +148,7 @@ export function PotentialsView({
         fL.push({
           id: 'f-nnp-sic',
           label: 'Si–C BP-NNP',
-          color: '#0F172A',
+          color: '#1A1A1A',
           dashed: true,
           strokeWidth: 2.0,
           points: neuralPotential.sicCurve.points.map((p) => ({ x: p.r, y: p.fNnp })),
@@ -158,7 +158,7 @@ export function PotentialsView({
         uL.push({
           id: 'u-dsm-sic',
           label: 'Si–C Score-Match',
-          color: '#7C3AED',
+          color: '#6D3B8E',
           dashed: true,
           strokeWidth: 1.7,
           points: scoreMatching.sic.points.map((p) => ({ x: p.r, y: p.uDsm })),
@@ -166,7 +166,7 @@ export function PotentialsView({
         fL.push({
           id: 'f-dsm-sic',
           label: 'Si–C Score-Match',
-          color: '#7C3AED',
+          color: '#6D3B8E',
           dashed: true,
           strokeWidth: 1.7,
           points: scoreMatching.sic.points.map((p) => ({ x: p.r, y: p.fDsm })),
@@ -176,7 +176,7 @@ export function PotentialsView({
         uL.push({
           id: 'u-abop-sic',
           label: 'Erhart–Albe ABOP Si–C',
-          color: '#BE123C',
+          color: '#3B6E8C',
           dashed: true,
           strokeWidth: 1.5,
           points: bondOrder.diatomSic.map((p) => ({ x: p.r, y: p.u })),
@@ -184,19 +184,19 @@ export function PotentialsView({
         fL.push({
           id: 'f-abop-sic',
           label: 'Erhart–Albe ABOP Si–C',
-          color: '#BE123C',
+          color: '#3B6E8C',
           dashed: true,
           strokeWidth: 1.5,
           points: bondOrder.diatomSic.map((p) => ({ x: p.r, y: p.f })),
         });
       }
     } else if (focus === 'si3') {
-      addMorsePair('sic3', 'Si@C3', sic3Pmf, '#D97706');
+      addMorsePair('sic3', 'Si@C3', sic3Pmf, '#B4690E');
       if (showNnp) {
         uL.push({
           id: 'u-nnp-sic',
           label: 'Si–C BP-NNP',
-          color: '#0F172A',
+          color: '#1A1A1A',
           dashed: true,
           strokeWidth: 2.0,
           points: neuralPotential.sicCurve.points.map((p) => ({ x: p.r, y: p.uNnp })),
@@ -204,7 +204,7 @@ export function PotentialsView({
         fL.push({
           id: 'f-nnp-sic',
           label: 'Si–C BP-NNP',
-          color: '#0F172A',
+          color: '#1A1A1A',
           dashed: true,
           strokeWidth: 2.0,
           points: neuralPotential.sicCurve.points.map((p) => ({ x: p.r, y: p.fNnp })),
@@ -214,7 +214,7 @@ export function PotentialsView({
         uL.push({
           id: 'u-dsm-sic',
           label: 'Si–C Score-Match',
-          color: '#7C3AED',
+          color: '#6D3B8E',
           dashed: true,
           strokeWidth: 1.7,
           points: scoreMatching.sic.points.map((p) => ({ x: p.r, y: p.uDsm })),
@@ -222,20 +222,20 @@ export function PotentialsView({
         fL.push({
           id: 'f-dsm-sic',
           label: 'Si–C Score-Match',
-          color: '#7C3AED',
+          color: '#6D3B8E',
           dashed: true,
           strokeWidth: 1.7,
           points: scoreMatching.sic.points.map((p) => ({ x: p.r, y: p.fDsm })),
         });
       }
     } else if (focus === 'si4') {
-      addMorsePair('sic4', 'Si@C4', sic4Pmf, '#0D9488');
-      addMorsePair('sicall', 'Si–C All', sicAllPmf, '#D97706', 1.6);
+      addMorsePair('sic4', 'Si@C4', sic4Pmf, '#0F766E');
+      addMorsePair('sicall', 'Si–C All', sicAllPmf, '#B4690E', 1.6);
       if (showBondOrder) {
         uL.push({
           id: 'u-abop-sic4',
           label: 'Erhart–Albe ABOP Si–C',
-          color: '#BE123C',
+          color: '#3B6E8C',
           dashed: true,
           strokeWidth: 1.6,
           points: bondOrder.diatomSic.map((p) => ({ x: p.r, y: p.u })),
@@ -243,19 +243,19 @@ export function PotentialsView({
         fL.push({
           id: 'f-abop-sic4',
           label: 'Erhart–Albe ABOP Si–C',
-          color: '#BE123C',
+          color: '#3B6E8C',
           dashed: true,
           strokeWidth: 1.6,
           points: bondOrder.diatomSic.map((p) => ({ x: p.r, y: p.f })),
         });
       }
     } else if (focus === 'sisi') {
-      addMorsePair('sisi', 'Si–Si', sisiPmf, '#E11D48');
+      addMorsePair('sisi', 'Si–Si', sisiPmf, '#A04020');
       if (showBondOrder) {
         uL.push({
           id: 'u-abop-sisi',
           label: 'Erhart–Albe ABOP Si–Si',
-          color: '#0F172A',
+          color: '#1A1A1A',
           dashed: true,
           strokeWidth: 1.8,
           points: bondOrder.diatomSisi.map((p) => ({ x: p.r, y: p.u })),
@@ -263,19 +263,19 @@ export function PotentialsView({
         fL.push({
           id: 'f-abop-sisi',
           label: 'Erhart–Albe ABOP Si–Si',
-          color: '#0F172A',
+          color: '#1A1A1A',
           dashed: true,
           strokeWidth: 1.8,
           points: bondOrder.diatomSisi.map((p) => ({ x: p.r, y: p.f })),
         });
       }
     } else {
-      addMorsePair('cc', 'C–C', ccPmf, '#2563EB');
+      addMorsePair('cc', 'C–C', ccPmf, '#1E3A5F');
       if (showNnp) {
         uL.push({
           id: 'u-nnp-cc',
           label: 'C–C BP-NNP',
-          color: '#0F172A',
+          color: '#1A1A1A',
           dashed: true,
           strokeWidth: 2.0,
           points: neuralPotential.ccCurve.points.map((p) => ({ x: p.r, y: p.uNnp })),
@@ -283,7 +283,7 @@ export function PotentialsView({
         fL.push({
           id: 'f-nnp-cc',
           label: 'C–C BP-NNP',
-          color: '#0F172A',
+          color: '#1A1A1A',
           dashed: true,
           strokeWidth: 2.0,
           points: neuralPotential.ccCurve.points.map((p) => ({ x: p.r, y: p.fNnp })),
@@ -293,7 +293,7 @@ export function PotentialsView({
         uL.push({
           id: 'u-dsm-cc',
           label: 'C–C Score-Match',
-          color: '#7C3AED',
+          color: '#6D3B8E',
           dashed: true,
           strokeWidth: 1.7,
           points: scoreMatching.cc.points.map((p) => ({ x: p.r, y: p.uDsm })),
@@ -301,7 +301,7 @@ export function PotentialsView({
         fL.push({
           id: 'f-dsm-cc',
           label: 'C–C Score-Match',
-          color: '#7C3AED',
+          color: '#6D3B8E',
           dashed: true,
           strokeWidth: 1.7,
           points: scoreMatching.cc.points.map((p) => ({ x: p.r, y: p.fDsm })),
@@ -311,7 +311,7 @@ export function PotentialsView({
         uL.push({
           id: 'u-lb-cc',
           label: 'Lindsay–Broido (2010) C–C',
-          color: '#0D9488',
+          color: '#0F766E',
           dashed: true,
           strokeWidth: 1.6,
           points: bondOrder.diatomCc.map((p) => ({ x: p.r, y: p.u })),
@@ -319,7 +319,7 @@ export function PotentialsView({
         fL.push({
           id: 'f-lb-cc',
           label: 'Lindsay–Broido (2010) C–C',
-          color: '#0D9488',
+          color: '#0F766E',
           dashed: true,
           strokeWidth: 1.6,
           points: bondOrder.diatomCc.map((p) => ({ x: p.r, y: p.f })),
@@ -351,7 +351,7 @@ export function PotentialsView({
       {
         id: 'nnp-loss',
         label: 'Force MSE Loss',
-        color: '#2563EB',
+        color: '#1E3A5F',
         strokeWidth: 2.0,
         points: neuralPotential.epochs.map((e) => ({ x: e.epoch, y: e.loss })),
       },
@@ -364,7 +364,7 @@ export function PotentialsView({
       {
         id: 'parity-c',
         label: 'C Atoms',
-        color: '#2563EB',
+        color: '#1E3A5F',
         points: neuralPotential.paritySample
           .filter((p) => p.species === 0)
           .map((p) => ({ x: p.targetForce, y: p.predForce })),
@@ -372,7 +372,7 @@ export function PotentialsView({
       {
         id: 'parity-si',
         label: 'Si Dopants',
-        color: '#D97706',
+        color: '#B4690E',
         points: neuralPotential.paritySample
           .filter((p) => p.species === 1)
           .map((p) => ({ x: p.targetForce, y: p.predForce })),
@@ -386,7 +386,7 @@ export function PotentialsView({
       {
         id: 'parity-ideal',
         label: 'y = x Ideal',
-        color: '#64748B',
+        color: '#6E6E6E',
         dashed: true,
         strokeWidth: 1.4,
         points: [
@@ -404,14 +404,14 @@ export function PotentialsView({
       {
         id: 'lb2010',
         label: `Lindsay–Broido (2010) sp² · r₀=${bondOrder.grapheneLb2010R0A.toFixed(3)}Å`,
-        color: '#0D9488',
+        color: '#0F766E',
         strokeWidth: 2.2,
         points: bondOrder.grapheneLb2010CohVsR.map((p) => ({ x: p.r, y: p.ecohPerAtom })),
       },
       {
         id: 'abop2005',
         label: `Erhart–Albe (2005) ABOP · r₀=${bondOrder.grapheneAbop2005R0A.toFixed(3)}Å`,
-        color: '#2563EB',
+        color: '#1E3A5F',
         dashed: true,
         strokeWidth: 2.0,
         points: bondOrder.grapheneAbop2005CohVsR.map((p) => ({ x: p.r, y: p.ecohPerAtom })),
@@ -598,11 +598,11 @@ export function PotentialsView({
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[300px_minmax(0,1fr)]">
       {/* Left Physics Parameter Controls */}
-      <aside className="flex flex-col gap-3">
-        <section className="border border-slate-200 bg-white p-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+      <aside className="flex flex-col gap-7 lg:border-r lg:border-slate-200 lg:pr-8">
+        <section className="border-t pt-4 border-slate-900">
+          <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
             Bond Pair &amp; Model Overlays
           </h2>
           <div className="mt-2.5 grid grid-cols-2 gap-1.5">
@@ -619,10 +619,10 @@ export function PotentialsView({
                 key={id}
                 type="button"
                 onClick={() => setFocus(id)}
-                className={`border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
+                className={`border-l-2 py-1.5 pl-3 pr-2 text-left text-xs font-medium transition-colors ${
                   focus === id
-                    ? 'border-blue-600 bg-blue-50 text-blue-800'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    ? 'border-blue-600 bg-blue-50/60 text-blue-800'
+                    : 'border-transparent bg-transparent text-slate-600 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
                 {label}
@@ -667,22 +667,22 @@ export function PotentialsView({
         </section>
 
         {/* Effective E-Beam Temperature & Buckling Calibration */}
-        <section className="border border-slate-200 bg-white p-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-t pt-4 border-slate-900">
+          <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
             Thermodynamic &amp; 3D De-Projection
           </h2>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="border border-slate-200 bg-slate-50 p-2.5">
+            <div className="border-l pl-3 py-0.5 border-slate-300">
               <div className="text-[10px] uppercase tracking-wider text-slate-500">k_B T_eff</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-slate-900 tabular-nums">
+              <div className="mt-0.5 font-mono text-lg text-slate-900 tabular-nums">
                 {kbtEffEv.toFixed(3)}
                 <span className="ml-1 text-[10px] font-normal text-slate-500">eV</span>
               </div>
             </div>
-            <div className="border border-slate-200 bg-slate-50 p-2.5">
+            <div className="border-l pl-3 py-0.5 border-slate-300">
               <div className="text-[10px] uppercase tracking-wider text-slate-500">Effective T</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-slate-900 tabular-nums">
+              <div className="mt-0.5 font-mono text-lg text-slate-900 tabular-nums">
                 {Math.round(tEffK)}
                 <span className="ml-1 text-[10px] font-normal text-slate-500">K</span>
               </div>
@@ -771,8 +771,8 @@ export function PotentialsView({
         </section>
 
         {/* LaTeX Physical Theory Guide */}
-        <section className="border border-slate-200 bg-slate-50 p-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-l pl-4 py-1 border-slate-300">
+          <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
             Theoretical Force-Field Equations
           </h2>
           <div className="mt-2 space-y-2 text-[11px] text-slate-700 [&_.katex]:!text-[0.76rem]">
@@ -808,8 +808,8 @@ export function PotentialsView({
       </aside>
 
       {/* Main Plots, LLM Tuner, BP-NNP Diagnostics, & Literature Research */}
-      <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className="flex flex-col gap-8">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-8 xl:grid-cols-2">
           <ScientificLineChart
             title="Interatomic Potential Energy U(r)"
             subtitle="Boltzmann PMF points, Morse fits (C–C, Si@C3, Si@C4, Si–Si), BP-NNP, and Score Matching"
@@ -839,12 +839,11 @@ export function PotentialsView({
         </div>
 
         {/* LLM Framework Reasoning Parameter Tuner */}
-        <section className="border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+        <section className="border-t border-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-blue-600" aria-hidden="true" />
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+                <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                   LLM Framework Reasoning — Cutoff &amp; Bond Parameter Tuner
                 </h2>
                 <p className="mt-0.5 text-[11px] text-slate-500">
@@ -859,7 +858,7 @@ export function PotentialsView({
             </span>
           </div>
 
-          <div className="p-4">
+          <div className="py-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <input
                 type="text"
@@ -867,7 +866,7 @@ export function PotentialsView({
                 onChange={(e) => setObjectiveNote(e.target.value)}
                 placeholder="Optional scientific objective (e.g., sharpen Si@C4 planar strain vs. Si–Si dimer cutoff at nanopores)"
                 aria-label="LLM tuning scientific objective"
-                className="h-9 flex-1 border border-slate-200 bg-slate-50 px-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="h-9 flex-1 border border-slate-300 bg-white px-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
               />
               <button
                 type="button"
@@ -875,7 +874,6 @@ export function PotentialsView({
                 disabled={tuningLoading}
                 className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 border border-blue-600 bg-blue-600 px-4 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{tuningLoading ? 'Reasoning on 50 Frames…' : 'Tune Parameters with LLM'}</span>
               </button>
             </div>
@@ -918,7 +916,7 @@ export function PotentialsView({
             )}
 
             {tunedResult && (
-              <div className="mt-4 space-y-3 border border-slate-200 bg-slate-50 p-3.5">
+              <div className="mt-4 space-y-3 border-l pl-3.5 py-1 border-slate-300">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-semibold text-slate-900">
                     LLM Proposed Physical Tuning ({tunedResult.model})
@@ -940,31 +938,31 @@ export function PotentialsView({
                 </p>
 
                 <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-2.5 font-mono text-[11px] sm:grid-cols-5 tabular-nums">
-                  <div className="border border-slate-200 bg-white p-2">
+                  <div className="border-t pt-2 border-slate-300">
                     <div className="font-sans text-[10px] text-slate-500">R_cut(C–C)</div>
                     <div className="font-semibold text-blue-700">
                       {tunedResult.cutoffs.rCutCcA.toFixed(3)} Å
                     </div>
                   </div>
-                  <div className="border border-slate-200 bg-white p-2">
+                  <div className="border-t pt-2 border-slate-300">
                     <div className="font-sans text-[10px] text-slate-500">R_cut(Si–C)</div>
                     <div className="font-semibold text-amber-700">
                       {tunedResult.cutoffs.rCutSicA.toFixed(3)} Å
                     </div>
                   </div>
-                  <div className="border border-slate-200 bg-white p-2">
+                  <div className="border-t pt-2 border-slate-300">
                     <div className="font-sans text-[10px] text-slate-500">R_cut(Si–Si)</div>
                     <div className="font-semibold text-rose-700">
                       {tunedResult.cutoffs.rCutSisiA.toFixed(3)} Å
                     </div>
                   </div>
-                  <div className="border border-slate-200 bg-white p-2">
+                  <div className="border-t pt-2 border-slate-300">
                     <div className="font-sans text-[10px] text-slate-500">Switch Width D</div>
                     <div className="font-semibold text-slate-900">
                       ±{tunedResult.cutoffs.cutoffSwitchDA.toFixed(3)} Å
                     </div>
                   </div>
-                  <div className="border border-slate-200 bg-white p-2">
+                  <div className="border-t pt-2 border-slate-300">
                     <div className="font-sans text-[10px] text-slate-500">Si@C3 Δz</div>
                     <div className="font-semibold text-slate-900">
                       {tunedResult.cutoffs.si3BucklingDzA.toFixed(2)} Å
@@ -981,7 +979,7 @@ export function PotentialsView({
                       ['Si–Si', tunedResult.pairRecommendations.sisi, 'text-rose-700'],
                     ] as const
                   ).map(([pairLabel, rec, tone]) => (
-                    <div key={pairLabel} className="border border-slate-200 bg-white p-2.5 text-xs">
+                    <div key={pairLabel} className="border-t pt-2.5 text-xs border-slate-300">
                       <div className={`font-semibold ${tone}`}>{pairLabel}</div>
                       <div className="mt-1 font-mono text-[10.5px] text-slate-700 tabular-nums">
                         r₀={rec.r0A.toFixed(3)}Å · D_e={rec.DeEv.toFixed(2)}eV · k=
@@ -999,10 +997,10 @@ export function PotentialsView({
         </section>
 
         {/* Behler-Parrinello Neural Network Potential (BP-NNP) Diagnostics */}
-        <section className="border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
+        <section className="border-t border-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 Behler–Parrinello Symmetry-Function Neural Network Potential (BP-NNP)
               </h2>
               <p className="mt-0.5 text-[11px] text-slate-500">
@@ -1021,7 +1019,7 @@ export function PotentialsView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 p-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 py-4 xl:grid-cols-2">
             <ScientificLineChart
               title="BP-NNP Adam Force-Matching Convergence"
               subtitle="Denoising force-matching MSE loss across 22 optimization epochs"
@@ -1056,10 +1054,10 @@ export function PotentialsView({
         </section>
 
         {/* Bond-Order Literature Benchmarks: Lindsay-Broido (2010) & Erhart-Albe (2005) */}
-        <section className="border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
+        <section className="border-t border-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 Analytical Bond-Order Benchmarks: Lindsay–Broido (2010) &amp; Erhart–Albe (2005) ABOP
               </h2>
               <p className="mt-0.5 text-[11px] text-slate-500">{bondOrder.citation}</p>
@@ -1070,7 +1068,7 @@ export function PotentialsView({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 p-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+          <div className="grid grid-cols-1 gap-4 py-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
             <ScientificLineChart
               title="Graphene Cohesive Energy E_coh(r): Lindsay–Broido (2010) vs. Erhart–Albe ABOP (2005)"
               subtitle="Honeycomb lattice energy per atom evaluated across nearest-neighbor C–C stretch"
@@ -1080,15 +1078,15 @@ export function PotentialsView({
               yDomain={[-8.2, -2.5]}
               lines={bopComparisonLines}
               vMarkers={[
-                { x: 1.42, label: 'Exp 1.420Å', color: '#0F172A' },
-                { x: bondOrder.grapheneLb2010R0A, label: `LB10 ${bondOrder.grapheneLb2010R0A.toFixed(3)}Å`, color: '#0D9488' },
+                { x: 1.42, label: 'Exp 1.420Å', color: '#1A1A1A' },
+                { x: bondOrder.grapheneLb2010R0A, label: `LB10 ${bondOrder.grapheneLb2010R0A.toFixed(3)}Å`, color: '#0F766E' },
               ]}
               height={235}
             />
 
-            <div className="flex flex-col justify-between gap-3 border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+            <div className="flex flex-col justify-between gap-3 border-l pl-4 py-1 text-xs text-slate-700 border-slate-300">
               <div>
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-900">
+                <h3 className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-600">
                   2D sp² Graphene &amp; Si–C–Si Defect Physics
                 </h3>
                 <ul className="mt-2 space-y-2 leading-relaxed">
@@ -1123,9 +1121,9 @@ export function PotentialsView({
         </section>
 
         {/* Quantitative Fitted Force-Field Parameters Table */}
-        <section className="border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-t border-slate-900">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 py-2.5">
+            <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
               Discovered &amp; Benchmarked Force-Field Parameters
             </h2>
             <span className="font-mono text-[11px] text-slate-500 tabular-nums">
@@ -1135,9 +1133,9 @@ export function PotentialsView({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="booktabs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-2.5 font-medium">Bond Interaction</th>
                   <th className="px-3 py-2.5 font-medium">Model / Method</th>
                   <th className="px-3 py-2.5 text-right font-medium">r₀ (Å)</th>
@@ -1147,7 +1145,7 @@ export function PotentialsView({
                   <th className="px-4 py-2.5 text-right font-medium">Fit / Basis</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
+              <tbody className=" font-mono tabular-nums">
                 {parameterRows.map((row) => (
                   <tr key={`${row.pair}-${row.method}`} className="hover:bg-slate-50/70">
                     <td className={`px-4 py-2.5 font-sans font-semibold ${row.accent}`}>

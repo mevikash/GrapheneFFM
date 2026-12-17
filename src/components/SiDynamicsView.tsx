@@ -132,14 +132,14 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
   }, [siDynamics.frameDriftA]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-10">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="border border-slate-200 bg-white p-3.5">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+        <div className="border-t pt-3 border-slate-300">
+          <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-600">
             Detected Hop Events
           </div>
           <div className="mt-1 flex items-baseline font-mono tabular-nums">
-            <span className="text-2xl font-semibold text-slate-900">
+            <span className="text-2xl font-normal text-slate-900">
               {siDynamics.jumps.length}
             </span>
             <span className="ml-1.5 text-[11px] text-slate-500">jumps (1.15–2.85 Å)</span>
@@ -149,12 +149,12 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
           </div>
         </div>
 
-        <div className="border border-slate-200 bg-white p-3.5">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+        <div className="border-t pt-3 border-slate-300">
+          <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-600">
             Observed Hop Rate Γ_hop
           </div>
           <div className="mt-1 flex items-baseline font-mono tabular-nums">
-            <span className="text-2xl font-semibold text-slate-900">
+            <span className="text-2xl font-normal text-slate-900">
               {siDynamics.hopRatePerSec.toExponential(2)}
             </span>
             <span className="ml-1.5 text-[11px] text-slate-500">s⁻¹</span>
@@ -164,12 +164,12 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
           </div>
         </div>
 
-        <div className="border border-slate-200 bg-white p-3.5">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+        <div className="border-t pt-3 border-slate-300">
+          <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-600">
             Kramers Migration Barrier
           </div>
           <div className="mt-1 flex items-baseline font-mono tabular-nums">
-            <span className="text-2xl font-semibold text-amber-700">
+            <span className="text-2xl font-normal text-slate-900">
               {siDynamics.kramersBarrierEv.toFixed(2)}
             </span>
             <span className="ml-1.5 text-[11px] text-slate-500">eV</span>
@@ -179,12 +179,12 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
           </div>
         </div>
 
-        <div className="border border-slate-200 bg-white p-3.5">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+        <div className="border-t pt-3 border-slate-300">
+          <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-600">
             Morse 2-Bond Bridge Saddle
           </div>
           <div className="mt-1 flex items-baseline font-mono tabular-nums">
-            <span className="text-2xl font-semibold text-blue-700">
+            <span className="text-2xl font-normal text-slate-900">
               {siDynamics.morseBridgeBarrierEv.toFixed(2)}
             </span>
             <span className="ml-1.5 text-[11px] text-slate-500">eV</span>
@@ -196,9 +196,9 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
       </div>
 
       {/* LaTeX Kinetics Theory Banner */}
-      <section className="grid grid-cols-1 gap-4 border border-slate-200 bg-slate-50 px-4 py-3 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-4 border-l px-4 py-3 md:grid-cols-2 border-slate-300">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-800">
+          <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-600">
             Kramers Beam-Activated Escape Law
           </div>
           <MathFormula
@@ -207,7 +207,7 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
           />
         </div>
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-800">
+          <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-600">
             Hungarian Drift-Corrected Assignment
           </div>
           <MathFormula
@@ -218,10 +218,10 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
       </section>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
-        <section className="border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
+        <section className="border-t border-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 50-Frame Hungarian Si Trajectory Map
               </h2>
               <p className="mt-0.5 text-[11px] text-slate-500">
@@ -238,7 +238,7 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
             </label>
           </div>
 
-          <div className="p-3">
+          <div className="py-3">
             <div className="border border-slate-800 bg-[#090D14]">
               <canvas
                 ref={canvasRef}
@@ -252,13 +252,13 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
               <div className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-3 bg-sky-400" /> Stationary track
+                  <span className="h-0.5 w-3 bg-[#38BDF8]" /> Stationary track
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-3 bg-amber-500" /> Active hopping track
+                  <span className="h-0.5 w-3 bg-[#F59E0B]" /> Active hopping track
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-3 bg-rose-500" /> Discrete jump vector
+                  <span className="h-0.5 w-3 bg-[#F43F5E]" /> Discrete jump vector
                 </span>
               </div>
               {activeTrack && (
@@ -271,12 +271,9 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
           </div>
         </section>
 
-        <div className="flex flex-col gap-4">
-          <section className="border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-800">
-                Frame-to-Frame Rigid Stage Drift (Bulk C Median)
-              </h3>
+        <div className="flex flex-col gap-8">
+          <figure className="sci-figure m-0 border-t border-slate-900 pt-3">
+            <div className="flex items-center justify-end">
               <div className="flex items-center gap-3 text-[10px] text-slate-500">
                 <span className="inline-flex items-center gap-1">
                   <span className="h-0.5 w-3 bg-blue-600" /> Δx (Å)
@@ -286,7 +283,7 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
                 </span>
               </div>
             </div>
-            <div className="p-2">
+            <div className="py-2">
               <svg
                 viewBox={`0 0 ${driftPlot.W} ${driftPlot.H}`}
                 className="h-auto w-full"
@@ -298,19 +295,19 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
                   y={driftPlot.padT}
                   width={driftPlot.pW}
                   height={driftPlot.pH}
-                  fill="#FFFFFF"
-                  stroke="#E2E8F0"
+                  fill="none"
+                  stroke="#E5E5E5"
                 />
                 <line
                   x1={driftPlot.padL}
                   y1={driftPlot.toY(0)}
                   x2={driftPlot.padL + driftPlot.pW}
                   y2={driftPlot.toY(0)}
-                  stroke="#CBD5E1"
+                  stroke="#D4D0C8"
                   strokeDasharray="3 2"
                 />
-                <path d={driftPlot.pathDx} fill="none" stroke="#2563EB" strokeWidth="1.6" />
-                <path d={driftPlot.pathDy} fill="none" stroke="#D97706" strokeWidth="1.6" />
+                <path d={driftPlot.pathDx} fill="none" stroke="#1E3A5F" strokeWidth="1.6" />
+                <path d={driftPlot.pathDy} fill="none" stroke="#B4690E" strokeWidth="1.6" />
                 <text
                   x={driftPlot.padL - 5}
                   y={driftPlot.padT + 8}
@@ -348,11 +345,16 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
                 ))}
               </svg>
             </div>
-          </section>
+            <figcaption className="fig-caption text-[13px]">
+              <span className="fig-num" />
+              <span className="fig-title">Frame-to-frame rigid stage drift.</span> Median displacement of
+              bulk carbon between consecutive frames, resolved into Δx and Δy (Å).
+            </figcaption>
+          </figure>
 
-          <section className="flex flex-1 flex-col border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+          <section className="flex flex-1 flex-col border-t border-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 py-2.5">
+              <h3 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 Detected Si Hopping Events (Click Row to Highlight Track)
               </h3>
               <span className="font-mono text-[11px] text-slate-500 tabular-nums">
@@ -361,8 +363,8 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
             </div>
 
             <div className="max-h-[340px] overflow-y-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead className="sticky top-0 bg-slate-50">
+              <table className="booktabs">
+                <thead className="sticky top-0 bg-[#FAF9F6]">
                   <tr className="border-b border-slate-200 text-[10.5px] uppercase tracking-wider text-slate-500">
                     <th className="px-3 py-2 font-medium">Track</th>
                     <th className="px-3 py-2 font-medium">Transition</th>
@@ -371,7 +373,7 @@ export function SiDynamicsView({ analysis }: SiDynamicsViewProps) {
                     <th className="px-3 py-2 text-right font-medium">Position (Å)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-mono text-[11px] tabular-nums">
+                <tbody className=" font-mono text-[11px] tabular-nums">
                   {siDynamics.jumps.slice(0, 25).map((ev, idx) => {
                     const isSel = ev.trackId === selectedTrackId;
                     return (

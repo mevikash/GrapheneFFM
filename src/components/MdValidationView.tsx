@@ -343,11 +343,11 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
       : 3000;
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[300px_minmax(0,1fr)]">
       {/* Left MD Engine & Thermodynamic Controls */}
-      <aside className="flex flex-col gap-3">
-        <section className="border border-slate-200 bg-white p-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+      <aside className="flex flex-col gap-7 lg:border-r lg:border-slate-200 lg:pr-8">
+        <section className="border-t pt-4 border-slate-900">
+          <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
             Force-Field Engine Selector
           </h2>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
@@ -361,10 +361,10 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
                 key={opt.id}
                 type="button"
                 onClick={() => setEngine(opt.id)}
-                className={`border px-2.5 py-2 text-left transition-colors ${
+                className={`border-l-2 py-2 pl-3 pr-2 text-left transition-colors ${
                   engine === opt.id
-                    ? 'border-blue-600 bg-blue-50 text-blue-900'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-blue-600 bg-blue-50/60 text-blue-900'
+                    : 'border-transparent bg-transparent text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
                 <div className="text-xs font-semibold">{opt.label}</div>
@@ -460,8 +460,8 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
                     onClick={() => setColorMode(m)}
                     className={`border py-1 text-[11px] font-medium ${
                       colorMode === m
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-slate-300 bg-transparent text-slate-600 hover:border-slate-900'
                     }`}
                   >
                     {lbl}
@@ -473,12 +473,12 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
         </section>
 
         {/* Live MD Telemetry */}
-        <section className="border border-slate-200 bg-white p-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-t pt-4 border-slate-900">
+          <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
             Live Statistical Mechanics Readout
           </h2>
           <div className="mt-2.5 grid grid-cols-2 gap-2 font-mono tabular-nums">
-            <div className="border border-slate-200 bg-slate-50 p-2">
+            <div className="border-l pl-2.5 py-0.5 border-slate-300">
               <div className="font-sans text-[10px] uppercase tracking-wider text-slate-500">
                 Trajectory Time
               </div>
@@ -486,7 +486,7 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
                 {hud.timeFs.toFixed(1)} fs
               </div>
             </div>
-            <div className="border border-slate-200 bg-slate-50 p-2">
+            <div className="border-l pl-2.5 py-0.5 border-slate-300">
               <div className="font-sans text-[10px] uppercase tracking-wider text-slate-500">
                 Kinetic Temp
               </div>
@@ -494,7 +494,7 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
                 {Math.round(hud.tempK)} K
               </div>
             </div>
-            <div className="border border-slate-200 bg-slate-50 p-2">
+            <div className="border-l pl-2.5 py-0.5 border-slate-300">
               <div className="font-sans text-[10px] uppercase tracking-wider text-slate-500">
                 Diffusivity D
               </div>
@@ -502,7 +502,7 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
                 {hud.diffusivity.toFixed(2)} Å²/ps
               </div>
             </div>
-            <div className="border border-slate-200 bg-slate-50 p-2">
+            <div className="border-l pl-2.5 py-0.5 border-slate-300">
               <div className="font-sans text-[10px] uppercase tracking-wider text-slate-500">
                 Lindemann δ_L
               </div>
@@ -518,8 +518,8 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
         </section>
 
         {/* LaTeX MD Theory Guide */}
-        <section className="border border-slate-200 bg-slate-50 p-3.5">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-800">
+        <section className="border-l pl-3.5 py-1 border-slate-300">
+          <h3 className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-600">
             MD &amp; Phonon Theory (BAOAB)
           </h3>
           <MathFormula
@@ -538,11 +538,11 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
       </aside>
 
       {/* Main MD Canvas + 6 Synchronized MD & Phonon Analytics Charts */}
-      <div className="flex flex-col gap-4">
-        <section className="border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
+      <div className="flex flex-col gap-8">
+        <section className="border-t border-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-800">
+              <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
                 Si-Doped Graphene Live NVT Trajectory
               </h2>
               <p className="mt-0.5 text-[11px] text-slate-500">
@@ -555,17 +555,17 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
             </div>
             <div className="flex items-center gap-3 text-[11px] text-slate-600">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Si@C3 (Δz=
+                <span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" /> Si@C3 (Δz=
                 {analysis.config.applySi3BucklingCorrection
                   ? analysis.config.si3BucklingDzA.toFixed(2)
                   : '0.00'}
                 Å)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-teal-500" /> Si@C4 (planar)
+                <span className="h-2.5 w-2.5 rounded-full bg-[#14B8A6]" /> Si@C4 (planar)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-sky-400" /> Mobile C
+                <span className="h-2.5 w-2.5 rounded-full bg-[#38BDF8]" /> Mobile C
               </span>
             </div>
           </div>
@@ -588,30 +588,30 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
             xLabel="C–C Distance r (Å)"
             expBins={analysis.validation.mdComparison.expCcGr}
             simBins={liveSimHists.cc}
-            barColor="#CBD5E1"
-            lineColor="#2563EB"
+            barColor="#D4D0C8"
+            lineColor="#1E3A5F"
           />
           <HistogramOverlayChart
             title="Si–C Pair Distribution g(r)"
             xLabel="Si–C Distance r (Å)"
             expBins={analysis.validation.mdComparison.expSicGr}
             simBins={liveSimHists.sic}
-            barColor="#FDE68A"
-            lineColor="#D97706"
+            barColor="#E6D3AE"
+            lineColor="#B4690E"
           />
           <HistogramOverlayChart
             title="C–Si–C Bond-Angle Distribution"
             xLabel="Interior Angle θ (deg)"
             expBins={analysis.validation.mdComparison.expAngles}
             simBins={liveSimHists.ang}
-            barColor="#99F6E4"
-            lineColor="#0D9488"
+            barColor="#C6DBD4"
+            lineColor="#0F766E"
             xDecimals={0}
           />
         </div>
 
         {/* Row 2: Dynamical Transport, VACF, & Phonon Vibrational DOS */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-8 xl:grid-cols-3">
           <ScientificLineChart
             title="Mean-Squared Displacement MSD(Δt)"
             subtitle={
@@ -627,7 +627,7 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
               {
                 id: 'msd',
                 label: 'MSD(Δt)',
-                color: '#2563EB',
+                color: '#1E3A5F',
                 strokeWidth: 2.0,
                 points: analytics.msd.map((p) => ({ x: p.lagFs, y: p.msdA2 })),
               },
@@ -648,7 +648,7 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
               {
                 id: 'vacf',
                 label: 'C_vv(Δt)',
-                color: '#D97706',
+                color: '#B4690E',
                 strokeWidth: 2.0,
                 points: analytics.vacf.map((p) => ({ x: p.lagFs, y: p.vacf })),
               },
@@ -670,12 +670,12 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
               {
                 id: 'vdos',
                 label: 'VDOS(ν)',
-                color: '#0D9488',
+                color: '#0F766E',
                 strokeWidth: 2.0,
                 points: analytics.vdos.map((p) => ({ x: p.freqThz, y: p.intensity })),
               },
             ]}
-            vMarkers={[{ x: 47.5, label: 'Graphene G (47.5 THz)', color: '#64748B' }]}
+            vMarkers={[{ x: 47.5, label: 'Graphene G (47.5 THz)', color: '#6E6E6E' }]}
             height={210}
             xDecimals={0}
             yDecimals={2}
@@ -698,7 +698,7 @@ export function MdValidationView({ analysis }: MdValidationViewProps) {
               {
                 id: 'temp-trace',
                 label: 'T_kin(t)',
-                color: '#7C3AED',
+                color: '#6D3B8E',
                 strokeWidth: 1.9,
                 points: analytics.energy.map((e) => ({ x: e.timeFs, y: e.tempK })),
               },
