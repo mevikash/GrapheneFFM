@@ -1,7 +1,11 @@
 """
-Defect-Zoom MACE-Cluster Equivariant MLIP Engine, Uncapped 50-Frame Si Molecular
-Environment Taxonomy, User/Agent Bounding Boxes, xy-Locked z-Relaxation, and NVT MD.
-Pure Python + math implementation (runs identically with or without optional ASE/mace-torch).
+Defect-zoom surrogate engine: 50-frame Si environment taxonomy, user/agent bounding boxes,
+xy-locked z-relaxation and NVT MD.
+
+The energy is a Morse pair potential plus an angular three-body term. C–C and Si–C pairs use
+the Morse law fitted to MACE-MP-0 constrained scans in the reference runs (src/data/reference/), so
+the surrogate matches MACE near each bond minimum. It is not MACE: for real MACE-MP-0 use
+python/atomic_mcp_server.py with mace-torch installed.
 """
 
 from __future__ import annotations
@@ -10,6 +14,8 @@ import math
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+
+from .reference_data import load_reference_data
 
 
 def _mace_envelope(r: float, r_cut: float, r_on: Optional[float] = None) -> Tuple[float, float]:
@@ -29,12 +35,19 @@ def _mace_envelope(r: float, r_cut: float, r_on: Optional[float] = None) -> Tupl
     return f, dfdu / width
 
 
+SURROGATE_MODEL_NAME = "Morse surrogate fitted to MACE-MP-0 (z-relaxed, xy STEM-fixed)"
+
+
 def _pair_mace_params(s1: int, s2: int) -> Tuple[float, float, float, float, float]:
+    """(r0, De, a, r_on, r_cut). C–C and Si–C from the MACE-MP-0 reference Morse fit."""
+    law = load_reference_data()["mace"]
     if s1 == 0 and s2 == 0:
-        return 1.42, 5.55, 2.15, 1.66, 2.02
+        cc = law["CC"]
+        return cc["r0"], cc["De"], cc["a"], 1.66, 2.02
     if s1 == 1 and s2 == 1:
         return 2.35, 3.12, 1.48, 2.65, 3.05
-    return 1.77, 3.85, 1.72, 2.08, 2.56
+    sic = law["SiC"]
+    return sic["r0"], sic["De"], sic["a"], 2.08, 2.56
 
 
 def _angular_shell_params(s1: int, s2: int) -> Tuple[float, float]:
@@ -507,7 +520,7 @@ def relax_patch_z_only_mlip(
             continue
         dz = other["zA"] - anchor_atom["zA"]
         r3d = math.hypot(r2d, dz)
-        r_ref = 2.35 if other["species"] == 1 else 1.76
+        r_ref = 2.35 if other["species"] == 1 else load_reference_data()["mace"]["SiC"]["r0"]
         bo = math.exp(-(r3d - r_ref) / 0.34)
         verdict = "bonded_covalent_3d" if bo >= 0.48 else "strained_pore_bridge" if bo >= 0.24 else "broken_pore_gap"
         anchor_bonds.append({
@@ -531,7 +544,7 @@ def relax_patch_z_only_mlip(
     broken_c = sum(1 for b in anchor_bonds if b["verdict"] == "broken_pore_gap")
     return {
         "patch": {**input_patch, "atoms": atoms},
-        "modelName": "MACE-Cluster-ACE (z-Relaxed, xy STEM-Fixed)",
+        "modelName": SURROGATE_MODEL_NAME,
         "stepsTaken": len(trace) - 1,
         "initialEnergyEv": initial_e,
         "finalEnergyEv": final_eval["energyEv"],
@@ -541,7 +554,7 @@ def relax_patch_z_only_mlip(
         "trace": trace,
         "anchorBonds": anchor_bonds,
         "recommendedSicCutA": rec_cut,
-        "classificationSummary": f"MACE z-relaxation (xy STEM-locked): Si dz = {anchor_dz:+.2f} A · {cov_c} covalent 3D bonds, {bridge_c} strained bridges, {broken_c} pore-gap non-bonded",
+        "classificationSummary": f"Surrogate z-relaxation (MACE-fitted Morse, xy STEM-locked): Si dz = {anchor_dz:+.2f} A · {cov_c} covalent 3D bonds, {bridge_c} strained bridges, {broken_c} pore-gap non-bonded",
     }
 
 

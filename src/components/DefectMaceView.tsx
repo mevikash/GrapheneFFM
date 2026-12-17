@@ -1029,7 +1029,7 @@ export function DefectMaceView({
     } catch (err) {
       if (!ctrl.signal.aborted) {
         setAgentError(
-          err instanceof Error ? err.message : 'Unable to execute Atomic-MCP + MACE workflow.'
+          err instanceof Error ? err.message : 'Unable to execute the defect-agent workflow.'
         );
       }
     } finally {
@@ -1100,7 +1100,7 @@ export function DefectMaceView({
       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-slate-300 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-semibold text-slate-900">
-            Optional MACE-MCP + BYO-LLM Defect Supplement
+            Optional BYO-LLM Defect Agent · Morse surrogate fitted to MACE-MP-0
           </span>
           <span
             className={`border px-2 py-0.5 font-mono text-[11px] font-medium ${
@@ -1110,8 +1110,8 @@ export function DefectMaceView({
             }`}
           >
             {reviewedCount > 0
-              ? `Active Supplement: ${reviewedCount} / ${siCatalog.totalSiSites} Si sites reviewed`
-              : 'Standby (0 reviews — analytical tools isolated)'}
+              ? `${reviewedCount} / ${siCatalog.totalSiSites} Si sites reviewed`
+              : 'Standby (0 reviews)'}
           </span>
           <span className="font-mono text-[11px] text-slate-500 tabular-nums">
             50-Frame Catalog: {siCatalog.totalSiSites} Si sites · {siCatalog.totalOddities} oddities
@@ -1125,7 +1125,7 @@ export function DefectMaceView({
               checked={optionalMaceOverlay}
               onChange={(e) => onToggleOptionalOverlay(e.target.checked)}
             />
-            <span>Enable MACE Diagnostic Overlay</span>
+            <span>Show surrogate overlay</span>
           </label>
           {(agentRuns.length > 0 || boundingBoxes.length > 0 || reviewedCount > 0) && (
             <button
@@ -1366,21 +1366,21 @@ export function DefectMaceView({
           {/* Formal KaTeX Physics */}
           <section className="border-l pl-4 py-1 border-slate-300">
             <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
-              MACE Cluster &amp; z-Relaxation Math
+              Surrogate &amp; z-Relaxation Math
             </h2>
             <div className="mt-2 space-y-2 text-[11px] text-slate-700 [&_.katex]:!text-[0.75rem]">
               <div>
-                <div className="font-semibold text-slate-800">1. Equivariant MACE Energy</div>
+                <div className="font-semibold text-slate-800">1. Morse pairs (MACE-MP-0 fit) + angular three-body term</div>
                 <MathFormula
                   displayMode
-                  latex={String.raw`E_i = \sum_{\nu} W_{\nu} B_{i,\nu}^{(2)} + \sum_{j<k} B_{ijk}^{(3)}(r_{ij}, r_{ik}, \cos\theta_{jik})`}
+                  latex={String.raw`E = \sum_{i<j} f_c(r_{ij})\,D_e\bigl(1-e^{-a(r_{ij}-r_0)}\bigr)^2 + \sum_{j<k} E^{(3)}_{ijk}(r_{ij}, r_{ik}, \cos\theta_{jik})`}
                 />
               </div>
               <div className="border-t border-slate-200 pt-2">
                 <div className="font-semibold text-slate-800">2. xy-Locked z-Relaxation</div>
                 <MathFormula
                   displayMode
-                  latex={String.raw`\nabla_{x,y}\mathbf{r}_i \equiv \mathbf{0}, \quad F_{z,i} = -\frac{\partial E_{\mathrm{MACE}}}{\partial z_i}, \quad r_{\mathrm{3D}} = \sqrt{r_{\parallel}^2 + \Delta z^2}`}
+                  latex={String.raw`\nabla_{x,y}\mathbf{r}_i \equiv \mathbf{0}, \quad F_{z,i} = -\frac{\partial E}{\partial z_i}, \quad r_{\mathrm{3D}} = \sqrt{r_{\parallel}^2 + \Delta z^2}`}
                 />
               </div>
             </div>
@@ -1882,7 +1882,7 @@ export function DefectMaceView({
           {/* 3 Diagnostic Physics Charts */}
           <div className="grid grid-cols-1 gap-x-8 gap-y-8 xl:grid-cols-3">
             <ScientificLineChart
-              title="MACE z-Only Relaxation (FIRE)"
+              title="Surrogate z-Only Relaxation (FIRE)"
               subtitle="Max |F_z| (eV/Å) & Si pyramidal height Δz (Å) vs step"
               xLabel="Optimizer Step"
               yLabel="Force / Height"

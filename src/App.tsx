@@ -3,10 +3,12 @@ import { BenchmarksView } from './components/BenchmarksView';
 import { DefectMaceView } from './components/DefectMaceView';
 import { MdValidationView } from './components/MdValidationView';
 import { PotentialsView } from './components/PotentialsView';
+import { ReferenceView } from './components/ReferenceView';
 import { SiDynamicsView } from './components/SiDynamicsView';
 import { StemLatticeView } from './components/StemLatticeView';
 import { TABS, TopBar, type LabTab } from './components/TopBar';
-import { computeComparativeBenchmarks } from './physics/benchmarks';
+import { computeReferenceComparison } from './physics/benchmarks';
+import { REFERENCE_DATA } from './physics/referenceData';
 import { unpackStemFrames } from './physics/calibration';
 import { buildComprehensiveBundleJson, buildJsonReport } from './physics/exportCode';
 import { catalogUniqueSiEnvironmentsAllFrames } from './physics/maceDefectEngine';
@@ -24,15 +26,17 @@ const SECTION_ABSTRACTS: Record<LabTab, string> = {
   stem:
     'Fifty HAADF-STEM frames are calibrated from the C–C pair spectrum, atoms are classified by Z-contrast and coordination, and smooth Tersoff cutoffs are placed in the empirical g(r) shell valleys.',
   mace:
-    'An optional MACE-MCP and bring-your-own-LLM supplement reviews individual Si environments, relaxes them out of plane, and runs defect-zoom molecular dynamics to classify each Si–C bond.',
+    'An optional bring-your-own-LLM agent reviews individual Si environments, relaxes them out of plane with a Morse surrogate fitted to the MACE-MP-0 reference law (or real MACE through the Python MCP server), and classifies each Si–C bond.',
   potentials:
     'Boltzmann-inverted potentials of mean force are fitted with Morse forms and compared against a Behler–Parrinello neural network, denoising score matching, and the Lindsay–Broido and Erhart–Albe bond-order potentials.',
   md:
     'Each force field is propagated with a BAOAB Langevin integrator; simulated pair and angle distributions, diffusion, velocity autocorrelation, and vibrational density of states are checked against the experiment.',
   dynamics:
     'Si dopants are tracked across frames to resolve beam-driven hops, coordination changes, and residual stage drift through the irradiation sequence.',
+  reference:
+    'The MACE-MP-0 interaction law from separate reference runs, its literature grounding and its full validation table, with this lab’s fitted curves drawn on the same axes.',
   benchmarks:
-    'Every analytical tool is scored on all Si sites, alone and with the partial MACE-MCP supplement, and the full pipeline is exported as reproducible Python and JSON.',
+    'Every quantity this lab derives is compared with DFT, the MACE-MP-0 law or the measured STEM interval under a stated tolerance, followed by internal checks and the reproducible Python and JSON exports.',
 };
 
 export default function App() {
@@ -102,9 +106,9 @@ export default function App() {
   }, [rawFrames, analysis]);
 
   const benchmarks = useMemo(() => {
-    if (!analysis || !siCatalog) return null;
-    return computeComparativeBenchmarks(analysis, siCatalog, reviewedSites);
-  }, [analysis, siCatalog, reviewedSites]);
+    if (!analysis) return null;
+    return computeReferenceComparison(analysis, reviewedSites);
+  }, [analysis, reviewedSites]);
 
   const handleUpdateConfig = useCallback((partial: Partial<AnalysisConfig>) => {
     setConfig((prev) => ({ ...prev, ...partial }));
@@ -212,7 +216,7 @@ export default function App() {
                 Calibrating the 50-frame HAADF-STEM stack and fitting interatomic potentials
               </h1>
               <p className="mt-2 font-mono text-xs text-[#525252]">
-                3DStack13-1 · Valleti, Ziatdinov, Kalinin (Science Advances 2021)
+                3DStack13-1 · {REFERENCE_DATA.dataset.authors} ({REFERENCE_DATA.dataset.journal} {REFERENCE_DATA.dataset.year})
               </p>
               <div className="mt-4 h-[2px] w-full overflow-hidden bg-[#E5E5E5]">
                 <div className="h-full w-1/3 animate-pulse bg-[#1E3A5F]" />
@@ -240,7 +244,7 @@ export default function App() {
                   ({Math.round(analysis.tEffK)} K).
                 </p>
                 <p className="mt-3 font-mono text-[11px] text-[#6E6E6E]">
-                  Dataset 3DStack13-1 · Valleti, Ziatdinov &amp; Kalinin, <em className="font-serif text-[12px]">Science Advances</em> (2021)
+                  Dataset 3DStack13-1 · {REFERENCE_DATA.dataset.authors}, <em className="font-serif text-[12px]">{REFERENCE_DATA.dataset.journal}</em> ({REFERENCE_DATA.dataset.year}) · reference law {REFERENCE_DATA.modelLabel}
                 </p>
               </div>
 
@@ -275,14 +279,19 @@ export default function App() {
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-1 pl-1">Validation checks</td>
+                      <td className="py-1 pl-1">Reference r₀ Si‑C₃ (MACE · DFT)</td>
                       <td className="py-1 pr-1 text-right font-mono tabular-nums">
-                        {analysis.validation.checks.filter((c) => c.status === 'pass').length}/
-                        {analysis.validation.checks.length} pass
+                        {REFERENCE_DATA.mace.SiC.r0.toFixed(3)} · {REFERENCE_DATA.dft.sic3R0.toFixed(3)} Å
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-1 pl-1">MACE-MCP reviews</td>
+                      <td className="py-1 pl-1">Within reference tolerance</td>
+                      <td className="py-1 pr-1 text-right font-mono tabular-nums">
+                        {benchmarks.passCount}/{benchmarks.testedCount}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1 pl-1">Defect-agent reviews</td>
                       <td className="py-1 pr-1 text-right font-mono tabular-nums">
                         {Object.keys(reviewedSites).length}/{siCatalog.totalSiSites}
                       </td>
@@ -358,6 +367,8 @@ export default function App() {
 
             {activeTab === 'dynamics' && <SiDynamicsView analysis={analysis} />}
 
+            {activeTab === 'reference' && <ReferenceView analysis={analysis} />}
+
             {activeTab === 'benchmarks' && (
               <BenchmarksView
                 analysis={analysis}
@@ -380,7 +391,7 @@ export default function App() {
             Graphene Force-Field Lab — Si–C and C–C interatomic potentials from HAADF-STEM
           </span>
           <span className="font-mono text-[11px] text-[#6E6E6E]">
-            Client-side analysis · BP-NNP · PMF Morse · Lindsay–Broido / Erhart–Albe · Langevin MD
+            Client-side analysis · PMF Morse · score matching · BP-NNP · bond-order · Langevin MD · validated against MACE-MP-0 reference runs
           </span>
         </div>
       </footer>

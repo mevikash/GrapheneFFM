@@ -30,6 +30,7 @@ import type {
   ValidationCheckItem,
   ValidationSuiteResult,
 } from './types';
+import { REFERENCE_DATA } from './referenceData';
 
 export const DEFAULT_ANALYSIS_CONFIG: AnalysisConfig = {
   cutoffStrategy: 'adaptive',
@@ -240,7 +241,8 @@ export function runValidationSuite(
   // 4. Physical Hierarchy & DFT Sanity Checks
   const sicLongerThanCc = sicAllMorse.r0 > ccMorse.r0 + 0.15;
   const sicSofterThanCc = sicAllMorse.k < ccMorse.k;
-  const dftInBand = sic3Morse.r0 >= 1.60 && sic3Morse.r0 <= 1.88;
+  // Tolerance shared with the reference comparison (benchmarks.ts TOLERANCES.bondLengthA).
+  const dftInBand = Math.abs(sic3Morse.r0 - REFERENCE_DATA.dft.sic3R0) <= 0.05;
 
   const checks: ValidationCheckItem[] = [
     {
@@ -280,8 +282,8 @@ export function runValidationSuite(
       status: sicLongerThanCc && sicSofterThanCc && dftInBand ? 'pass' : 'caution',
       metricLabel: 'r₀(Si@C3) · sp² C–C · Si–Si',
       observed: `${sic3Morse.r0.toFixed(3)} Å · ${bondOrder.grapheneLb2010R0A.toFixed(3)} Å · ${sisiMorse.r0.toFixed(2)} Å`,
-      reference: '1.76 Å (Si@C3) · 1.42 Å (C–C) · 2.35 Å (Si–Si)',
-      detail: `STEM potentials align with DFT-PBE (Si@C3=${sic3Morse.r0.toFixed(2)} Å, Si@C4=${sic4Morse.r0.toFixed(2)} Å, Si–Si=${sisiMorse.r0.toFixed(2)} Å), Lindsay–Broido sp² graphene (${bondOrder.grapheneLb2010R0A.toFixed(3)} Å), and Erhart–Albe (2005) ABOP.`,
+      reference: `${REFERENCE_DATA.dft.sic3R0.toFixed(3)} ± 0.05 Å (Si@C3, DFT-PBE) · Si–C longer and softer than C–C`,
+      detail: `Si@C3 r₀ = ${sic3Morse.r0.toFixed(3)} Å vs DFT-PBE ${REFERENCE_DATA.dft.sic3R0.toFixed(3)} Å (${REFERENCE_DATA.dft.sic3R0Source}) and MACE-MP-0 ${REFERENCE_DATA.mace.SiC.r0.toFixed(3)} Å. The C–C value is fixed by the pixel calibration and is not evidence.`,
     },
     {
       id: 'frame-split',
@@ -344,13 +346,31 @@ export function runValidationSuite(
       notes: `Calibrated for point defects, Si–C & Si–Si (r₀=${bondOrder.sisiAbopR0A.toFixed(2)} Å)`,
     },
     {
-      source: 'Zhou et al., PRL 109 (2012) & Ramasse et al. (2013)',
-      method: 'First-Principles DFT-PBE + STEM/EELS',
-      ccR0: '1.420 Å',
-      sic3R0: '1.75–1.78 Å (3D)',
-      sic4R0: '1.88–1.95 Å (planar)',
-      stiffnessRatio: '~0.45–0.58',
-      notes: 'Pyramidal sp³-like Si@C3 (Δz ≈ 0.65–1.0 Å) vs planar D₂h Si@C4',
+      source: 'MACE-MP-0 (medium) · reference runs',
+      method: 'Constrained 3D bond scans, Morse fit',
+      ccR0: `${REFERENCE_DATA.mace.CC.r0.toFixed(3)} Å`,
+      sic3R0: `${REFERENCE_DATA.mace.SiC.r0.toFixed(3)} Å`,
+      sic4R0: `${REFERENCE_DATA.dft.sic4R0Mace.toFixed(3)} Å`,
+      stiffnessRatio: `${REFERENCE_DATA.ratio.maceMorse.toFixed(2)} (Hessian ${REFERENCE_DATA.ratio.maceHessian.toFixed(2)})`,
+      notes: 'Absolute stiffness ~21% soft (graphene modulus 267 vs 342 ± 50 N/m); ratios more reliable.',
+    },
+    {
+      source: 'Tersoff (LAMMPS SiC.tersoff) · reference runs',
+      method: 'Same scans with an empirical bond-order potential',
+      ccR0: `${REFERENCE_DATA.tersoff.CC.r0.toFixed(3)} Å`,
+      sic3R0: `${REFERENCE_DATA.tersoff.SiC.r0.toFixed(3)} Å`,
+      sic4R0: `${REFERENCE_DATA.dft.sic4R0Tersoff.toFixed(3)} Å`,
+      stiffnessRatio: `${REFERENCE_DATA.ratio.tersoffMorse.toFixed(2)}`,
+      notes: 'Graphene modulus 407 N/m (+20%).',
+    },
+    {
+      source: REFERENCE_DATA.dft.sic3R0Source,
+      method: 'DFT-PBE (literature, tabulated with the reference runs)',
+      ccR0: '1.424 Å (PBE)',
+      sic3R0: `${REFERENCE_DATA.dft.sic3R0.toFixed(3)} Å`,
+      sic4R0: `${REFERENCE_DATA.dft.sic4R0.toFixed(2)} Å (${REFERENCE_DATA.dft.sic4R0Source.split(',')[0]})`,
+      stiffnessRatio: '—',
+      notes: `Si height above plane ${REFERENCE_DATA.dft.siHeight.toFixed(3)} Å · projected Si–C ${REFERENCE_DATA.dft.projectedSic.toFixed(3)} Å`,
     },
   ];
 

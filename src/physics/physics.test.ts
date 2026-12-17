@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { computeComparativeBenchmarks } from './benchmarks';
+import { computeReferenceComparison } from './benchmarks';
+import { REFERENCE_DATA } from './referenceData';
 import { computeBondOrderScans, tersoffCutoff } from './bondOrder';
 import { buildFrameGraph, calibrateScale, unpackStemFrames } from './calibration';
 import { createSiGrapheneMdState, stepLangevinMd } from './langevinMD';
@@ -227,57 +228,56 @@ test('All-frame Si oddity taxonomy catalogs ALL unique molecular environments wi
   assert.ok(bbox.cCount > 0);
 });
 
-test('Comparative benchmarks stay isolated when 0 sites reviewed and partially supplement only k reviewed sites', () => {
+test('Reference data loads the MACE-MP-0 and DFT values', () => {
+  assert.ok(Math.abs(REFERENCE_DATA.mace.SiC.r0 - 1.804) < 0.001);
+  assert.ok(Math.abs(REFERENCE_DATA.mace.CC.k - 33.03) < 0.01);
+  assert.equal(REFERENCE_DATA.dft.sic3R0, 1.762);
+  assert.ok(Math.abs(REFERENCE_DATA.ratio.maceMorse - 0.53) < 0.005);
+  assert.equal(REFERENCE_DATA.validation.length, 22);
+  assert.ok(REFERENCE_DATA.measured.sic3Fold.data_SiC_A_lo < REFERENCE_DATA.measured.sic3Fold.data_SiC_A_hi);
+});
+
+test('Reference comparison judges real values by fixed tolerances and can fail', () => {
   const payloadPath = path.resolve(process.cwd(), 'public/data/stem_coords.json');
   const payload = JSON.parse(fs.readFileSync(payloadPath, 'utf-8')) as StemCoordsPayload;
-  const rawFrames = unpackStemFrames(payload);
-  const result = runFullAnalysis(rawFrames, DEFAULT_ANALYSIS_CONFIG);
-  const catalog = catalogUniqueSiEnvironmentsAllFrames(rawFrames, result.calibration.angstromPerPx);
+  const result = runFullAnalysis(unpackStemFrames(payload), DEFAULT_ANALYSIS_CONFIG);
 
-  // 1) k = 0 reviewed sites -> strictly isolated
-  const isoBench = computeComparativeBenchmarks(result, catalog, {});
-  assert.equal(isoBench.hasAgentSupplement, false);
-  assert.equal(isoBench.reviewedCount, 0);
-  for (const t of isoBench.toolScores) {
-    assert.equal(t.supplementedGlobalScore, t.isolatedGlobalScore);
-    assert.equal(t.supplementedOddityScore, t.isolatedOddityScore);
-    assert.equal(t.deltaGlobalPct, 0);
+  const cmp = computeReferenceComparison(result, {});
+  const byId = Object.fromEntries(cmp.rows.map((r) => [r.id, r]));
+  // Verdict follows |value - reference| <= tolerance, nothing else.
+  assert.equal(byId.r0_pmf.value, result.sic3Pmf.morse.r0);
+  assert.equal(byId.r0_pmf.verdict, Math.abs(result.sic3Pmf.morse.r0 - 1.762) <= 0.05 ? 'pass' : 'fail');
+  assert.equal(byId.cc_r0.verdict, 'not_a_test');
+  assert.equal(byId.md_gr_overlap.verdict, 'not_a_test');
+  assert.equal(byId.surrogate_si_height.verdict, 'info');
+  assert.equal(cmp.passCount + cmp.failCount, cmp.testedCount);
+
+  // An absurd analysis must fail, not be floored to a passing score.
+  const absurd = structuredClone(result);
+  absurd.sic3Pmf.morse.r0 = 5.0;
+  absurd.scoreMatching.sic.r0 = 5.0;
+  absurd.neuralPotential.sicCurve.r0 = 5.0;
+  const bad = computeReferenceComparison(absurd, {});
+  for (const id of ['r0_pmf', 'r0_dsm', 'r0_nnp']) {
+    assert.equal(bad.rows.find((r) => r.id === id)!.verdict, 'fail');
   }
 
-  // 2) k = 5 reviewed oddities -> strictly partial supplementation (< full coverage)
-  const partialReviews: Record<string, AgentSiteReview> = {};
-  for (const site of catalog.odditySites.slice(0, 5)) {
-    partialReviews[site.key] = {
-      key: site.key,
-      frameIdx: site.frameIdx,
-      anchorSiIdx: site.anchorSiIdx,
-      envClass: site.envClass,
-      modelUsed: 'gemini-3.5-flash-lite',
-      providerUsed: 'gemini',
-      anchorSiDzA: 0.62,
-      energyGainEv: -0.45,
-      recommendedSicCutA: 2.21,
-      covalentBonds3d: 3,
-      strainedBridges: 0,
-      brokenPoreGaps: 1,
-      naiveAsymError: true,
-      classificationSummary: '3 covalent 3D + 1 broken pore gap',
-      narrative: 'Validated via MACE z-only relaxation.',
-      reviewedAtIso: new Date().toISOString(),
-    };
-  }
-
-  const partialBench = computeComparativeBenchmarks(result, catalog, partialReviews);
-  assert.equal(partialBench.hasAgentSupplement, true);
-  assert.equal(partialBench.reviewedCount, 5);
-  assert.ok(partialBench.coveragePct > 0 && partialBench.coveragePct < 5);
-  for (const t of partialBench.toolScores) {
-    assert.ok(t.supplementedGlobalScore > t.isolatedGlobalScore);
-    assert.ok(t.deltaGlobalPct > 0 && t.deltaGlobalPct < 3.0, 'Partial k=5 gain must scale proportionally to k/N');
+  // Reviews only fill the surrogate row with their own values; they never move other rows.
+  const reviews: Record<string, AgentSiteReview> = {
+    '0:1': {
+      key: '0:1', frameIdx: 0, anchorSiIdx: 1, envClass: 'pyramidal_sic3', modelUsed: 'test', providerUsed: 'gemini',
+      anchorSiDzA: 0.2, energyGainEv: 0, recommendedSicCutA: 2.2, covalentBonds3d: 3, strainedBridges: 0,
+      brokenPoreGaps: 0, naiveAsymError: false, classificationSummary: '', narrative: '', reviewedAtIso: '',
+    },
+  };
+  const withReview = computeReferenceComparison(result, reviews);
+  assert.equal(withReview.rows.find((r) => r.id === 'surrogate_si_height')!.verdict, 'fail');
+  for (const r of withReview.rows.filter((x) => x.group !== 'surrogate')) {
+    assert.equal(r.verdict, byId[r.id].verdict);
   }
 });
 
-test('MACE z-only relaxation freezes (x,y) STEM columns and recovers 3D buckling and pore-gap verdicts', () => {
+test('Surrogate z-only relaxation freezes (x,y) STEM columns and recovers 3D buckling and pore-gap verdicts', () => {
   const payloadPath = path.resolve(process.cwd(), 'public/data/stem_coords.json');
   const payload = JSON.parse(fs.readFileSync(payloadPath, 'utf-8')) as StemCoordsPayload;
   const rawFrames = unpackStemFrames(payload);

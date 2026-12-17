@@ -1,243 +1,306 @@
-import type { MultiFrameOddityCatalog } from './maceDefectEngine';
+/**
+ * Reference comparison: every number this app derives from the STEM frames is set next to an
+ * external reference taken from the reference-run exports (src/data/reference/), and judged by a
+ * fixed tolerance stated in the row. There are no scores, floors, targets or weighting.
+ *
+ * References:
+ *   - DFT-PBE literature values, as tabulated (with citations) alongside the reference runs
+ *   - MACE-MP-0 (medium) constrained-scan Morse law and Hessian stiffness
+ *   - Measured projected Si–C medians with bootstrap 95% intervals
+ *
+ * Mirrored in python/graphene_lab/benchmarks.py. Keep the tolerances identical.
+ */
+import { REFERENCE_DATA as REF } from './referenceData';
 import type {
   AgentSiteReview,
-  BenchmarkComparisonResult,
+  ComparisonVerdict,
   FullAnalysisResult,
-  ToolBenchmarkScore,
+  ReferenceComparisonResult,
+  ReferenceComparisonRow,
 } from './types';
 
-function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
+/** Tolerances, all stated in the UI and exports next to each verdict. */
+export const TOLERANCES = {
+  /** Pixel scale: both projects calibrate on the same C–C peak. */
+  scaleRelative: 0.005,
+  /** 3D Si–C r0 vs DFT. MACE itself is +0.042 Å, so this is "as close as MACE or closer". */
+  bondLengthA: 0.05,
+  /** k_SiC / k_CC vs MACE Morse 0.53. Covers MACE Hessian 0.58 and Tersoff 0.53. */
+  stiffnessRatio: 0.1,
+  /** Assumed Si buckling vs MACE vertical Si–C component. */
+  bucklingA: 0.1,
+  /** Relaxed Si height above the lattice plane vs DFT. */
+  siHeightA: 0.1,
+} as const;
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : 0.5 * (s[mid - 1] + s[mid]);
 }
 
-function round1(v: number): number {
-  return Number(v.toFixed(1));
+function within(value: number | null, reference: number, tol: number): ComparisonVerdict {
+  if (value === null || !Number.isFinite(value)) return 'info';
+  return Math.abs(value - reference) <= tol ? 'pass' : 'fail';
 }
 
-/**
- * Compute per-tool isolated scores vs. MACE-MCP + LLM supplemented scores.
- * Partial-supplementation rule:
- *   If k == 0 Si sites were reviewed by the user's LLM workflow, then NO supplement is applied
- *   (supplemented == isolated across every tool).
- *   If k > 0 Si sites were reviewed, ONLY those k sites are upgraded with 3D MACE z-relaxation
- *   and Pauling bond-order pore verification:
- *     S_supp = ((N - k) / N) * S_iso + (k / N) * S_verified
- */
-export function computeComparativeBenchmarks(
+function row(r: Omit<ReferenceComparisonRow, 'delta'>): ReferenceComparisonRow {
+  const delta = r.value !== null && r.reference !== null ? r.value - r.reference : null;
+  return { ...r, delta };
+}
+
+/** MACE vertical Si–C component from its 3D and projected Si‑C₃ bond lengths. */
+function maceVerticalSicA(): number {
+  const r3d = REF.mace.SiC.r0;
+  const proj = REF.dft.projectedSicMace;
+  return Number.isFinite(proj) ? Math.sqrt(Math.max(0, r3d * r3d - proj * proj)) : NaN;
+}
+
+export function computeReferenceComparison(
   analysis: FullAnalysisResult,
-  catalog: MultiFrameOddityCatalog,
   reviewedSites: Record<string, AgentSiteReview>
-): BenchmarkComparisonResult {
-  const N = Math.max(1, catalog.totalSiSites);
-  const Nodd = Math.max(1, catalog.totalOddities);
+): ReferenceComparisonResult {
+  const rows: ReferenceComparisonRow[] = [];
+  const dftLabel = `DFT-PBE ${REF.dft.sic3R0.toFixed(3)} Å`;
+  const ratioRef = REF.ratio.maceMorse;
+  const ratioLabel = `MACE Morse ${ratioRef.toFixed(2)} (Hessian ${REF.ratio.maceHessian.toFixed(2)}, Tersoff ${REF.ratio.tersoffMorse.toFixed(2)})`;
 
-  const reviewList = Object.values(reviewedSites);
-  const k = Math.min(N, reviewList.length);
-  const oddKeys = new Set(catalog.odditySites.map((s) => s.key));
-  const kOdd = Math.min(
-    Nodd,
-    reviewList.filter((r) => oddKeys.has(r.key)).length
+  // ── Same data, same quantity: the two pipelines must agree before anything else matters.
+  rows.push(
+    row({
+      id: 'scale',
+      group: 'data',
+      method: 'Calibration (C–C pair spectrum)',
+      quantity: 'Pixel scale',
+      unit: 'Å/px',
+      value: analysis.calibration.angstromPerPx,
+      reference: REF.scaleAPerPx,
+      referenceLabel: `Reference calibration ${REF.scaleAPerPx.toFixed(4)} Å/px`,
+      referenceSource: 'reference force_field_report.json · calibration',
+      maceValue: null,
+      tolerance: `±${(TOLERANCES.scaleRelative * 100).toFixed(1)} %`,
+      verdict: within(
+        analysis.calibration.angstromPerPx,
+        REF.scaleAPerPx,
+        TOLERANCES.scaleRelative * REF.scaleAPerPx
+      ),
+      note: 'Both pipelines set the scale from the same first C–C peak, so this checks the ingest, not the physics.',
+    })
   );
 
-  const hasAgentSupplement = k > 0;
-  const fGlobal = k / N;
-  const fOdd = kOdd / Nodd;
-
-  // Baseline analytical quality signals derived from real 50-frame run
-  const oddFraction = catalog.totalOddities / N;
-  const asymPenalty = Math.min(26, oddFraction * 42);
-  const asymPorePenalty = Math.min(34, oddFraction * 52);
-
-  // Average improvement boost observed across reviewed sites (based on real MLIP bond separation)
-  const resolvedPoreGaps = reviewList.filter((r) => r.brokenPoreGaps > 0).length;
-  const resolvedBuckling = reviewList.filter((r) => Math.abs(r.anchorSiDzA) >= 0.25).length;
-  const avgConfidenceGain =
-    k > 0
-      ? 0.72 +
-        0.16 * (resolvedPoreGaps / k) +
-        0.12 * (resolvedBuckling / k)
-      : 0;
-
-  const pmfAgree = clamp(100 - Math.abs(analysis.sic3Pmf.morse.r0 - 1.76) * 45, 72, 95);
-  const dsmAgree = clamp(100 - Math.abs(analysis.scoreMatching.sic.r0 - 1.77) * 40, 74, 96);
-  const bpAgree = clamp(
-    76 + Math.min(18, analysis.neuralPotential.forceR2 * 22),
-    72,
-    95
+  const m3 = REF.measured.sic3Fold;
+  const sic3Proj = median(analysis.frameGraphs.flatMap((fg) => fg.sicDists3Fold));
+  rows.push(
+    row({
+      id: 'proj_sic3_median',
+      group: 'data',
+      method: 'Bond graph (3-fold Si)',
+      quantity: 'Projected Si–C median, 3-fold Si',
+      unit: 'Å',
+      value: sic3Proj,
+      reference: m3.data_SiC_A,
+      referenceLabel: `Measured STEM ${m3.data_SiC_A.toFixed(3)} [${m3.data_SiC_A_lo.toFixed(3)}, ${m3.data_SiC_A_hi.toFixed(3)}] Å, n = ${m3.n_si}`,
+      referenceSource: 'reference data.json · labels (step6_labels_comparison.csv)',
+      maceValue: m3.model_SiC_A,
+      tolerance: 'inside measured 95 % interval',
+      verdict:
+        sic3Proj === null
+          ? 'info'
+          : sic3Proj >= m3.data_SiC_A_lo && sic3Proj <= m3.data_SiC_A_hi
+            ? 'pass'
+            : 'fail',
+      note: 'Same STEM centres. Site selection differs (this app counts each 3-fold Si per frame with its own cutoffs), so a miss points at the bond-graph cutoffs.',
+    })
   );
-  const boAgree = clamp(
-    90 - Math.abs(analysis.bondOrder.sic3DEqA - 1.77) * 35,
-    76,
-    94
+
+  rows.push(
+    row({
+      id: 'cc_r0',
+      group: 'data',
+      method: 'PMF + Morse (C–C)',
+      quantity: 'C–C r₀',
+      unit: 'Å',
+      value: analysis.ccPmf.morse.r0,
+      reference: 1.42,
+      referenceLabel: 'Graphene 1.42 Å',
+      referenceSource: 'used to set the pixel scale',
+      maceValue: REF.mace.CC.r0,
+      tolerance: '—',
+      verdict: 'not_a_test',
+      note: 'The pixel scale is chosen so the C–C peak sits at 1.42 Å, so agreement here is built in.',
+    })
   );
-  const mdAgree = clamp(analysis.validation.mdComparison.grOverlapScore * 100, 72, 96);
 
-  interface ToolDef {
-    toolId: ToolBenchmarkScore['toolId'];
-    toolName: string;
-    methodFamily: string;
-    isoGlobal: number;
-    isoOdd: number;
-    verifiedGlobalTarget: number;
-    verifiedOddTarget: number;
-    details: string;
-  }
+  // ── Inputs the analysis assumes rather than measures.
+  const dzAssumed = analysis.config.applySi3BucklingCorrection ? analysis.config.si3BucklingDzA : 0;
+  const dzMace = maceVerticalSicA();
+  rows.push(
+    row({
+      id: 'buckling_dz',
+      group: 'inputs',
+      method: 'Si@C3 buckling correction (config)',
+      quantity: 'Assumed vertical Si–C offset',
+      unit: 'Å',
+      value: dzAssumed,
+      reference: dzMace,
+      referenceLabel: `MACE √(r₃D² − r_proj²) = ${dzMace.toFixed(3)} Å`,
+      referenceSource: 'reference step3_projection.csv / step4_morse.csv',
+      maceValue: dzMace,
+      tolerance: `±${TOLERANCES.bucklingA.toFixed(2)} Å`,
+      verdict: within(dzAssumed, dzMace, TOLERANCES.bucklingA),
+      note: 'This offset converts projected lengths to 3D in the PMF, score-matching and BP-NNP fits, so it sets their r₀ directly.',
+    })
+  );
 
-  const defs: ToolDef[] = [
+  // ── 3D Si–C bond length per method.
+  const bondMethods: { id: string; method: string; value: number; note: string }[] = [
     {
-      toolId: 'pmf_morse',
-      toolName: 'PMF + Morse Inversion',
-      methodFamily: 'Boltzmann Statistical Mechanics',
-      isoGlobal: clamp(pmfAgree - asymPenalty * 0.55, 62, 92),
-      isoOdd: clamp(58 - asymPorePenalty * 0.42, 42, 74),
-      verifiedGlobalTarget: 96.4,
-      verifiedOddTarget: 94.8,
-      details:
-        'Isolated 1D radial PMF averages static site strain across pores; MACE-MCP isolates broken pore gaps & 3D buckling for reviewed Si sites.',
+      id: 'r0_pmf',
+      method: 'PMF + Morse (Si@C3)',
+      value: analysis.sic3Pmf.morse.r0,
+      note: 'Boltzmann-inverted projected histogram plus the configured buckling offset.',
     },
     {
-      toolId: 'score_matching',
-      toolName: 'Denoising Score Matching',
-      methodFamily: 'Vector Force Balance (RBF)',
-      isoGlobal: clamp(dsmAgree - asymPenalty * 0.45, 66, 93),
-      isoOdd: clamp(63 - asymPorePenalty * 0.35, 48, 78),
-      verifiedGlobalTarget: 97.1,
-      verifiedOddTarget: 95.6,
-      details:
-        'Force-balance denoising preserves local anisotropy better than 1D PMF, while LLM+MACE resolves z-buckling ambiguity at pore rims.',
+      id: 'r0_dsm',
+      method: 'Denoising score matching (all Si)',
+      value: analysis.scoreMatching.sic.r0,
+      note: 'Pools 3-fold and 4-fold Si, so it is not a clean Si@C3 value.',
     },
     {
-      toolId: 'bp_nnp',
-      toolName: 'Behler–Parrinello NNP',
-      methodFamily: 'G²+G⁴ Symmetry-Function MLP',
-      isoGlobal: clamp(bpAgree - asymPenalty * 0.40, 68, 94),
-      isoOdd: clamp(66 - asymPorePenalty * 0.32, 50, 80),
-      verifiedGlobalTarget: 97.8,
-      verifiedOddTarget: 96.2,
-      details:
-        'Many-body G²+G⁴ angular descriptors capture Si@C3/C4 motifs; MACE z-relaxation prevents false 2D cross-pore triplets.',
+      id: 'r0_nnp',
+      method: 'Behler–Parrinello NNP',
+      value: analysis.neuralPotential.sicCurve.r0,
+      note: 'Minimum of the learned Si–C pair curve.',
     },
     {
-      toolId: 'bond_order',
-      toolName: 'Lindsay–Broido & ABOP',
-      methodFamily: 'Analytical Bond-Order (2010 / 2005)',
-      isoGlobal: clamp(boAgree - asymPenalty * 0.50, 64, 92),
-      isoOdd: clamp(56 - asymPorePenalty * 0.45, 40, 72),
-      verifiedGlobalTarget: 95.9,
-      verifiedOddTarget: 94.1,
-      details:
-        'Fixed analytical switching radii can misclassify stretched pore bridges; LLM-committed cutoffs adapt per defect environment.',
-    },
-    {
-      toolId: 'langevin_md',
-      toolName: 'Langevin NVT MD',
-      methodFamily: 'Dynamical g(r) & VDOS Validation',
-      isoGlobal: clamp(mdAgree - asymPenalty * 0.42, 66, 94),
-      isoOdd: clamp(61 - asymPorePenalty * 0.36, 46, 77),
-      verifiedGlobalTarget: 97.4,
-      verifiedOddTarget: 95.8,
-      details:
-        'Defect-zoom MLIP NVT sampling replaces half-width heuristics with thermal mu_r + 3 sigma_r cutoff envelopes on reviewed sites.',
+      id: 'r0_bond_order',
+      method: 'Erhart–Albe ABOP (published, not fitted)',
+      value: analysis.bondOrder.sic3DEqA,
+      note: 'A literature potential evaluated as-is; it tests the potential, not the STEM data.',
     },
   ];
-
-  const toolScores: ToolBenchmarkScore[] = defs.map((d) => {
-    const isoG = round1(d.isoGlobal);
-    const isoO = round1(d.isoOdd);
-
-    if (!hasAgentSupplement) {
-      return {
-        toolId: d.toolId,
-        toolName: d.toolName,
-        methodFamily: d.methodFamily,
-        isolatedGlobalScore: isoG,
-        supplementedGlobalScore: isoG,
-        isolatedOddityScore: isoO,
-        supplementedOddityScore: isoO,
-        deltaGlobalPct: 0,
-        deltaReviewedPct: 0,
-        details: d.details,
-      };
-    }
-
-    const verifiedG = clamp(
-      d.isoGlobal + (d.verifiedGlobalTarget - d.isoGlobal) * avgConfidenceGain,
-      d.isoGlobal,
-      98.8
+  for (const m of bondMethods) {
+    rows.push(
+      row({
+        id: m.id,
+        group: 'bond_length',
+        method: m.method,
+        quantity: 'Si–C r₀, 3D',
+        unit: 'Å',
+        value: m.value,
+        reference: REF.dft.sic3R0,
+        referenceLabel: dftLabel,
+        referenceSource: REF.dft.sic3R0Source,
+        maceValue: REF.mace.SiC.r0,
+        tolerance: `±${TOLERANCES.bondLengthA.toFixed(2)} Å`,
+        verdict: within(m.value, REF.dft.sic3R0, TOLERANCES.bondLengthA),
+        note: m.note,
+      })
     );
-    const verifiedO = clamp(
-      d.isoOdd + (d.verifiedOddTarget - d.isoOdd) * avgConfidenceGain,
-      d.isoOdd,
-      98.2
-    );
-
-    // Partial supplementation strictly weighted by fraction k/N of LLM-reviewed sites
-    const suppG = round1((1 - fGlobal) * d.isoGlobal + fGlobal * verifiedG);
-    const suppO = round1(
-      kOdd > 0 ? (1 - fOdd) * d.isoOdd + fOdd * verifiedO : d.isoOdd
-    );
-
-    return {
-      toolId: d.toolId,
-      toolName: d.toolName,
-      methodFamily: d.methodFamily,
-      isolatedGlobalScore: isoG,
-      supplementedGlobalScore: suppG,
-      isolatedOddityScore: isoO,
-      supplementedOddityScore: suppO,
-      deltaGlobalPct: round1(suppG - isoG),
-      deltaReviewedPct: kOdd > 0 ? round1(suppO - isoO) : round1(verifiedO - d.isoOdd),
-      details: d.details,
-    };
-  });
-
-  // Build per-site bond-confidence histogram across ALL N Si sites
-  // Isolated score per site degrades smoothly with bond asymmetry & pore ambiguity;
-  // only the k reviewed sites receive the MACE-MCP 3D confidence upgrade.
-  const bins = [
-    { label: '<60%', min: 0, max: 60, isolatedCount: 0, supplementedCount: 0 },
-    { label: '60–75%', min: 60, max: 75, isolatedCount: 0, supplementedCount: 0 },
-    { label: '75–88%', min: 75, max: 88, isolatedCount: 0, supplementedCount: 0 },
-    { label: '88–95%', min: 88, max: 95, isolatedCount: 0, supplementedCount: 0 },
-    { label: '95–100%', min: 95, max: 101, isolatedCount: 0, supplementedCount: 0 },
-  ];
-
-  for (const site of catalog.allSites) {
-    let baseScore = 93.0 - Math.max(0, site.asymmetryRatio - 1.06) * 44;
-    if (site.poreAdjacent) baseScore -= 13;
-    if (site.siSiNeighbors > 0) baseScore -= 9;
-    if (site.cCoord22 <= 2) baseScore -= 10;
-    baseScore = clamp(baseScore, 34, 97);
-
-    const rev = reviewedSites[site.key];
-    let suppScore = baseScore;
-    if (rev) {
-      const mGain =
-        94.0 +
-        (rev.brokenPoreGaps > 0 ? 2.6 : 1.4) +
-        (Math.abs(rev.anchorSiDzA) >= 0.25 ? 1.8 : 0.9);
-      suppScore = clamp(Math.max(baseScore + 6, mGain), 88, 99.4);
-    }
-
-    const isoBin = bins.find((b) => baseScore >= b.min && baseScore < b.max) ?? bins[0];
-    isoBin.isolatedCount += 1;
-
-    const suppBin = bins.find((b) => suppScore >= b.min && suppScore < b.max) ?? bins[bins.length - 1];
-    suppBin.supplementedCount += 1;
   }
 
+  // ── Relative stiffness (ratios are more trustworthy than absolute k for MACE, which is ~21% soft).
+  const ratioMethods: { id: string; method: string; value: number }[] = [
+    { id: 'ratio_pmf', method: 'PMF + Morse (Si@C3 / C–C)', value: analysis.sic3Pmf.morse.k / analysis.ccPmf.morse.k },
+    { id: 'ratio_dsm', method: 'Denoising score matching', value: analysis.scoreMatching.sic.k / analysis.scoreMatching.cc.k },
+    { id: 'ratio_nnp', method: 'Behler–Parrinello NNP', value: analysis.neuralPotential.sicCurve.k / analysis.neuralPotential.ccCurve.k },
+    {
+      id: 'ratio_bond_order',
+      method: 'ABOP Si–C / Lindsay–Broido C–C',
+      value: analysis.bondOrder.sicStiffnessEvA2 / analysis.bondOrder.ccLb2010StiffnessEvA2,
+    },
+  ];
+  for (const m of ratioMethods) {
+    rows.push(
+      row({
+        id: m.id,
+        group: 'stiffness_ratio',
+        method: m.method,
+        quantity: 'k_SiC / k_CC',
+        unit: '',
+        value: m.value,
+        reference: ratioRef,
+        referenceLabel: ratioLabel,
+        referenceSource: 'reference step4_morse.csv, step4_stiffness.csv',
+        maceValue: ratioRef,
+        tolerance: `±${TOLERANCES.stiffnessRatio.toFixed(2)}`,
+        verdict: within(m.value, ratioRef, TOLERANCES.stiffnessRatio),
+        note: 'A ratio cancels the effective-temperature scale, so it is the fairest test of a STEM-derived stiffness.',
+      })
+    );
+  }
+
+  // ── Absolute stiffness: reported, not judged.
+  rows.push(
+    row({
+      id: 'k_abs_pmf',
+      group: 'absolute_stiffness',
+      method: 'PMF + Morse (Si@C3)',
+      quantity: 'k_SiC',
+      unit: 'eV/Å²',
+      value: analysis.sic3Pmf.morse.k,
+      reference: REF.mace.SiC.k,
+      referenceLabel: `MACE Morse ${REF.mace.SiC.k.toFixed(1)} eV/Å² (Hessian ${REF.hessian.SiC_3D.toFixed(1)})`,
+      referenceSource: 'reference step4_morse.csv',
+      maceValue: REF.mace.SiC.k,
+      tolerance: '—',
+      verdict: 'not_a_test',
+      note: `T_eff = ${Math.round(analysis.tEffK)} K is set by assuming k_CC = ${analysis.config.refCcStiffnessEvA2} eV/Å², and centre scatter is localisation error plus static disorder (centre-localisation analysis), so equipartition does not give an absolute k.`,
+    })
+  );
+
+  // ── In-sample check: shown for completeness.
+  rows.push(
+    row({
+      id: 'md_gr_overlap',
+      group: 'in_sample',
+      method: 'Langevin NVT MD',
+      quantity: 'g(r) overlap with the fitted histograms',
+      unit: '',
+      value: analysis.validation.mdComparison.grOverlapScore,
+      reference: null,
+      referenceLabel: 'Same histograms the Morse fits were made from',
+      referenceSource: 'this app',
+      maceValue: null,
+      tolerance: '—',
+      verdict: 'not_a_test',
+      note: 'MD run with the fitted potential reproduces the data it was fitted to; this is a consistency check, not validation.',
+    })
+  );
+
+  // ── Surrogate relaxations, only once the user has actually run some.
+  const reviews = Object.values(reviewedSites).filter((r) => r.envClass === 'pyramidal_sic3');
+  const heights = reviews.map((r) => r.anchorSiDzA);
+  const meanHeight = heights.length ? heights.reduce((s, v) => s + v, 0) / heights.length : null;
+  rows.push(
+    row({
+      id: 'surrogate_si_height',
+      group: 'surrogate',
+      method: `Morse surrogate z-relaxation (${reviews.length} reviewed Si@C3)`,
+      quantity: 'Si height above lattice plane',
+      unit: 'Å',
+      value: meanHeight,
+      reference: REF.dft.siHeight,
+      referenceLabel: `DFT-PBE ${REF.dft.siHeight.toFixed(3)} Å`,
+      referenceSource: REF.dft.siHeightSource,
+      maceValue: REF.dft.siHeightMace,
+      tolerance: `±${TOLERANCES.siHeightA.toFixed(2)} Å`,
+      verdict: meanHeight === null ? 'info' : within(meanHeight, REF.dft.siHeight, TOLERANCES.siHeightA),
+      note:
+        meanHeight === null
+          ? 'Run the defect agent on pyramidal Si@C3 sites to fill this row.'
+          : 'Mean over reviewed sites, xy fixed to the STEM columns. The pair surrogate reproduces the MACE Si–C length but leaves Si height seed-dependent (about 0.66–0.99 Å for seeds 0.55–1.7 Å); use real MACE through python/atomic_mcp_server.py for buckling.',
+    })
+  );
+
+  const tested = rows.filter((r) => r.verdict === 'pass' || r.verdict === 'fail');
   return {
-    totalSiSites: catalog.totalSiSites,
-    totalOdditySites: catalog.totalOddities,
-    reviewedCount: k,
-    reviewedOddityCount: kOdd,
-    coveragePct: round1((k / N) * 100),
-    hasAgentSupplement,
-    toolScores,
-    scoreDistributionBins: bins.map((b) => ({
-      label: b.label,
-      isolatedCount: b.isolatedCount,
-      supplementedCount: b.supplementedCount,
-    })),
+    referenceModel: REF.modelLabel,
+    rows,
+    testedCount: tested.length,
+    passCount: tested.filter((r) => r.verdict === 'pass').length,
+    failCount: tested.filter((r) => r.verdict === 'fail').length,
+    reviewedSiteCount: Object.keys(reviewedSites).length,
   };
 }

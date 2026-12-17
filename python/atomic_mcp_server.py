@@ -32,6 +32,7 @@ except ImportError:
     np = None  # type: ignore
 
 from graphene_lab.mace_defect_engine import (
+    SURROGATE_MODEL_NAME,
     create_bounding_box_from_angstrom,
     extract_defect_supercell as _engine_extract_patch,
     inspect_frame_si_outliers,
@@ -292,7 +293,7 @@ def relax_z_only_mlip(
     max_steps: int = 75,
 ) -> Dict[str, Any]:
     """
-    Relax ONLY z-coordinates using ASE MACE-MP-0 (when installed) or the exact MACE-Cluster-ACE
+    Relax ONLY z-coordinates using ASE MACE-MP-0 (when installed) or the MACE-fitted Morse surrogate
     analytical z-relaxer while strictly fixing (x,y) columns to observed HAADF-STEM coords.
     """
     rec = CTX.patches.get(patch_id)
@@ -346,7 +347,7 @@ def run_defect_zoom_md(
     md = _engine_zoom_md(relaxed, float(temp_K), int(steps), float(dt_fs))
     return {
         "patch_id": patch_id,
-        "model": model_name if (HAS_ASE and HAS_MACE) else "MACE-Cluster-ACE",
+        "model": model_name if (HAS_ASE and HAS_MACE) else SURROGATE_MODEL_NAME,
         "temp_K": md["tempK"],
         "steps": md["steps"],
         "mean_si_dz_A": round(md["meanSiDzA"], 3),
