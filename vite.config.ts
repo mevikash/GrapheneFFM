@@ -46,7 +46,7 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       // Agent run reports and the Python venv must not trigger reloads mid-run.
-      watch: process.env.DISABLE_HMR === 'true' ? null : { ignored: ['**/python/runs/**', '**/python/.venv/**', '**/__pycache__/**'] },
+      watch: process.env.DISABLE_HMR === 'true' ? null : { ignored: ['**/python/runs/**', '**/.venv/**', '**/__pycache__/**'] },
     },
   };
 });

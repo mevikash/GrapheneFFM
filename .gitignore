@@ -10,5 +10,6 @@ coverage/
 __pycache__/
 *.pyc
 python/.venv/
+.venv/
 python/runs/
 agent_report.*

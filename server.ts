@@ -575,8 +575,10 @@ Return strictly valid JSON matching the schema with keys reasoningSummary, cutof
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Graphene Force-Field server listening on http://0.0.0.0:${PORT}`);
+  // Dual-stack: browsers resolve "localhost" to ::1 first, and an IPv4-only listener makes every
+  // new connection wait for the IPv6 attempt to fail (~200 ms to 2 s each on Windows).
+  app.listen(PORT, '::', () => {
+    console.log(`Graphene Force-Field server listening on http://localhost:${PORT} (IPv4 + IPv6)`);
   });
 }
 
