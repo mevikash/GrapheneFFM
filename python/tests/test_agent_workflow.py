@@ -4,6 +4,7 @@ claim checking, server-side cutoffs, and a scripted end-to-end run on the surrog
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import unittest
@@ -168,6 +169,45 @@ class ScriptedClient(LlmClient):
         pass
 
 
+class ResumeClient(LlmClient):
+    """Fake LLM for a resumed run: checks the briefing, then simulates and reports one new ROI."""
+
+    provider = "scripted"
+    model = "scripted-resume"
+
+    def __init__(self, x: float, y: float) -> None:
+        self.x, self.y = x, y
+        self.step_n = 0
+        self.last: dict = {}
+        self.briefing = ""
+
+    def start(self, system, user, tools):
+        self.briefing = user
+
+    def step(self, results):
+        for c, r in results:
+            self.last[c.name] = json.loads(r)
+        self.step_n += 1
+        n, x, y = self.step_n, self.x, self.y
+        if n == 1:
+            return ["Picking up where the previous run stopped."], [ToolCall("1", "propose_roi", {"x_min_A": x - 3, "y_min_A": y - 3, "x_max_A": x + 3, "y_max_A": y + 3, "target_kind": "si_site", "priority": 2, "rationale": "Second Si site not yet simulated."})]
+        if n == 2:
+            roi = self.last["propose_roi"]["roi_id"]
+            return ["Build."], [ToolCall("2", "build_structure", {"roi_id": roi, "buffer_width_A": 4.0, "z_seed_default_A": 0.8, "vacuum_A": 16, "core_xy_mode": "fixed", "buffer_mode": "z_only", "rationale": "Same recipe as the first ROI."})]
+        if n == 3:
+            sid = self.last["build_structure"]["structure_id"]
+            return ["Relax."], [ToolCall("3", "run_mace_relax", {"structure_id": sid, "model": "small", "fmax_eV_A": 0.05, "max_steps": 60, "rationale": "Find the z minimum."})]
+        if n == 4:
+            rec = self.last["run_mace_relax"]
+            return ["Report."], [ToolCall("4", "submit_roi_finding", {"roi_id": rec["roi_id"], "cited_result_ids": [rec["result_id"]], "interpretation": "Relaxed geometry recorded for the second Si site; see the cited ledger record.", "confidence": "low"})]
+        if n == 5:
+            return ["Done."], [ToolCall("5", "finish_run", {"summary": "Resumed run added a second Si site with ledger citations."})]
+        return ["bye"], []
+
+    def nudge(self, text):
+        pass
+
+
 @unittest.skipUnless(HAS_ASE, "ASE not installed")
 class EndToEndTests(unittest.TestCase):
     def test_scripted_run_on_surrogate(self) -> None:
@@ -271,10 +311,117 @@ class HttpServerTests(unittest.TestCase):
                 self.assertTrue(rj["integrity"]["chain_ok"])
                 rh = urllib.request.urlopen(base + done["report_html_url"]).read().decode()
                 self.assertIn("<svg", rh)
+                runs = json.loads(urllib.request.urlopen(f"{base}/api/agent/runs").read())["runs"]
+                listed = next(r for r in runs if r["run_id"] == done["run_id"])
+                self.assertEqual(listed["status"], "complete")
+                self.assertEqual(listed["frame_idx"], 0)
+                self.assertGreater(listed["n_rois"], 0)
+                state = json.loads(urllib.request.urlopen(f"{base}/api/agent/runs/{done['run_id']}/state").read())
+                self.assertEqual(state["run_id"], done["run_id"])
+                self.assertEqual(len(state["ledger"]), len(rj["ledger"]))
+                self.assertIn("tool_log", state["trace"])
+                with self.assertRaises(urllib.error.HTTPError) as missing:
+                    urllib.request.urlopen(f"{base}/api/agent/runs/run_does_not_exist/state")
+                self.assertEqual(missing.exception.code, 404)
                 bad = urllib.request.Request(f"{base}/api/agent/run-stream", data=b'{"frameAtoms": []}', headers={"Content-Type": "application/json"})
                 with self.assertRaises(urllib.error.HTTPError) as ctx:
                     urllib.request.urlopen(bad)
                 self.assertEqual(ctx.exception.code, 400)
+            finally:
+                httpd.shutdown()
+
+    def test_resume_saved_run(self) -> None:
+        import http.server
+        import shutil
+        import tempfile
+        import threading
+        import urllib.error
+        import urllib.request
+        from unittest import mock
+
+        from graphene_lab.agent import server as srv
+
+        frame = _frame(0)
+        probe = FrameGeometry.from_columns(frame, APX, 0)
+        sis = [i for i in range(probe.n) if probe.species[i] == 1 and probe.edge_distance(i) > 12]
+        x, y = map(float, probe.xy[sis[0]])
+        si2 = next(i for i in sis if math.hypot(float(probe.xy[i, 0]) - x, float(probe.xy[i, 1]) - y) > 12)
+        x2, y2 = map(float, probe.xy[si2])
+        resume_client = ResumeClient(x2, y2)
+        clients = [ScriptedClient(int(sis[0]), x, y), resume_client]
+
+        def post(base, body):
+            req = urllib.request.Request(f"{base}/api/agent/run-stream", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+            raw = urllib.request.urlopen(req, timeout=120).read().decode()
+            blocks = [b for b in raw.split("\n\n") if b.startswith("event: ")]
+            return [(b.split("\n")[0][7:], json.loads(b.split("data: ", 1)[1])) for b in blocks]
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(srv, "RUNS_DIR", Path(tmp)), mock.patch.object(
+            srv, "make_client", lambda *a, **k: clients.pop(0) if len(clients) > 1 else clients[0]
+        ), mock.patch.dict(os.environ, {"GRAPHENE_SIM_BACKEND": "surrogate"}):
+            httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), srv.AgentHandler)
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{httpd.server_address[1]}"
+            try:
+                body = {"frameAtoms": frame, "angstromPerPx": APX, "frameIdx": 0, "maxRois": 1, "llm": {"provider": "gemini"}}
+                first = post(base, body)
+                parent_id = first[-1][1]["run_id"]
+                parent_file = Path(tmp) / parent_id / "report.json"
+                parent_raw = parent_file.read_text(encoding="utf-8")
+                parent = json.loads(parent_raw)
+
+                # An unknown run id is a 404, not a fresh run.
+                with self.assertRaises(urllib.error.HTTPError) as missing:
+                    post(base, {**body, "resumeFrom": "run_missing_000"})
+                self.assertEqual(missing.exception.code, 404)
+
+                events = post(base, {**body, "maxRois": 2, "resumeFrom": parent_id})
+                names = [e for e, _ in events]
+                self.assertEqual(names[0], "run_started")
+                self.assertEqual(events[0][1]["resumed_from"], parent_id)
+                # Restored state is replayed before the agent acts.
+                first_turn = names.index("turn")
+                self.assertIn("roi", names[:first_turn])
+                self.assertIn("ledger_record", names[:first_turn])
+                self.assertEqual(names[-1], "complete")
+                self.assertIn(f"RESUMING run {parent_id}", resume_client.briefing)
+                self.assertIn("Ledger results", resume_client.briefing)
+                child_id = events[-1][1]["run_id"]
+                self.assertNotEqual(child_id, parent_id)
+                child = json.loads((Path(tmp) / child_id / "report.json").read_text(encoding="utf-8"))
+                self.assertEqual(child["resumed_from"], parent_id)
+                self.assertTrue(child["integrity"]["chain_ok"])
+                self.assertEqual(child["budget"]["rois_simulated"], 2)
+                n_parent = len(parent["ledger"])
+                self.assertEqual([r["record_hash"] for r in child["ledger"][:n_parent]], [r["record_hash"] for r in parent["ledger"]])
+                self.assertEqual(child["ledger"][n_parent]["prev_hash"], parent["ledger"][-1]["record_hash"])
+                self.assertEqual(child["ledger"][n_parent]["result_id"], f"R{n_parent + 1:03d}")
+                self.assertGreater(child["trace"]["turns"][-1]["turn"], parent["trace"]["turns"][-1]["turn"])
+                self.assertEqual(parent_file.read_text(encoding="utf-8"), parent_raw, "parent report must stay immutable")
+                listed = {r["run_id"]: r for r in json.loads(urllib.request.urlopen(f"{base}/api/agent/runs").read())["runs"]}
+                self.assertEqual(listed[child_id]["resumed_from"], parent_id)
+
+                # A tampered ledger in the saved report is refused.
+                bad_id = "run_tampered_000001"
+                shutil.copytree(Path(tmp) / parent_id, Path(tmp) / bad_id)
+                tampered = json.loads(parent_raw)
+                tampered["ledger"][0]["outputs"]["energy_change_eV"] = -999.0
+                (Path(tmp) / bad_id / "report.json").write_text(json.dumps(tampered), encoding="utf-8")
+                with self.assertRaises(urllib.error.HTTPError) as tam:
+                    post(base, {**body, "maxRois": 2, "resumeFrom": bad_id})
+                self.assertEqual(tam.exception.code, 400)
+                self.assertIn("hash", json.loads(tam.exception.read())["error"])
+
+                # Atoms from a different frame are refused.
+                with self.assertRaises(urllib.error.HTTPError) as wrong:
+                    post(base, {**body, "frameAtoms": _frame(1), "maxRois": 2, "resumeFrom": parent_id})
+                self.assertEqual(wrong.exception.code, 400)
+
+                # An active run cannot be resumed.
+                with mock.patch.dict(srv.ACTIVE, {parent_id: object()}):
+                    with self.assertRaises(urllib.error.HTTPError) as busy:
+                        post(base, {**body, "maxRois": 2, "resumeFrom": parent_id})
+                self.assertEqual(busy.exception.code, 409)
             finally:
                 httpd.shutdown()
 

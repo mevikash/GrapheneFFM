@@ -110,6 +110,21 @@ class SimulationLedger:
         self._by_id[result_id] = rec
         return rec
 
+    def restore(self, records: List[Dict[str, Any]]) -> None:
+        """Reload records from a saved report verbatim (ids and hashes kept); the chain must still verify."""
+        if self._records:
+            raise ValueError("ledger already holds records")
+        fields = LedgerRecord.__dataclass_fields__
+        for d in records:
+            rec = LedgerRecord(**{f: d[f] for f in fields})
+            self._records.append(rec)
+            self._by_id[rec.result_id] = rec
+        check = self.verify()
+        if not check["chain_ok"]:
+            self._records.clear()
+            self._by_id.clear()
+            raise ValueError(f"saved ledger fails hash verification at {check['tampered']}")
+
     def get(self, result_id: str) -> Optional[LedgerRecord]:
         return self._by_id.get(result_id)
 

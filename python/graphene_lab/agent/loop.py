@@ -198,18 +198,22 @@ def run_agent(
     client: LlmClient,
     max_turns: Optional[int] = None,
     max_wall_s: Optional[float] = None,
+    initial_prompt: Optional[str] = None,
+    turn_offset: int = 0,
 ) -> Dict[str, Any]:
+    """Drive the LLM tool loop. A resumed run passes its briefing as initial_prompt and continues turn numbering."""
     max_turns = int(max_turns or min(400, 14 + 8 * session.max_rois))
     max_wall_s = float(max_wall_s or float(os.environ.get("AGENT_MAX_WALL_S", "5400")))
     session.llm_meta = {"provider": client.provider, "model": client.model, "max_turns": max_turns, "max_wall_s": max_wall_s}
     session.emit("status", {"message": f"Agent started with {client.provider} ({client.model}); backend={session.backend}", "run_id": session.run_id, "budget": session.budget_state(), "simulation_backend": session.backend_info})
     t0 = time.time()
-    client.start(system_prompt(session), initial_user_prompt(session), TOOL_SPECS)
+    turns_before = len(session.turns)
+    client.start(system_prompt(session), initial_prompt or initial_user_prompt(session), TOOL_SPECS)
     pending: List[Tuple[ToolCall, str]] = []
     nudges = 0
     stop_reason = "turn_limit"
     try:
-        for turn in range(1, max_turns + 1):
+        for turn in range(turn_offset + 1, turn_offset + max_turns + 1):
             if session.cancelled.is_set():
                 stop_reason = "cancelled"
                 break
@@ -253,5 +257,5 @@ def run_agent(
     session.finished_at = datetime.now(timezone.utc).isoformat()
     session.llm_meta["stop_reason"] = stop_reason
     session.llm_meta["wall_time_s"] = round(time.time() - t0, 2)
-    session.llm_meta["turns_used"] = len(session.turns)
+    session.llm_meta["turns_used"] = len(session.turns) - turns_before
     return session.report()

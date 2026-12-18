@@ -99,6 +99,7 @@ class AgentSession:
         self.final_claim_check: Optional[Dict[str, Any]] = None
         self.llm_meta: Dict[str, Any] = {}
         self.error: Optional[str] = None
+        self.resumed_from: Optional[str] = None
         self._roi_seq = 0
         self._struct_seq = 0
         self.overview = perception.frame_overview(self.geo)
@@ -332,16 +333,19 @@ class AgentSession:
             rationale=p["rationale"],
         )
         self.rois[st.roi_id].status = "simulated"
+        self.emit("ledger_record", self._ledger_ui(rec, st))
+        return rec
+
+    def _ledger_ui(self, rec: LedgerRecord, st: BuiltStructure) -> Dict[str, Any]:
         ui = rec.public()
         ui["frame_idx"] = self.frame_idx
         ui["atom_indices"] = st.indices
-        if kind == "relax":
+        if rec.kind == "relax":
             ui["relaxed_z_A"] = rec.arrays["relaxed_z_A"]
             ui["energy_trace"] = rec.arrays["energy_trace"]
         else:
             ui["temperature_trace_K"] = rec.arrays["temperature_trace_K"]
-        self.emit("ledger_record", ui)
-        return rec
+        return ui
 
     def _sim_reply(self, rec: LedgerRecord) -> Dict[str, Any]:
         out = rec.public()
@@ -509,6 +513,113 @@ class AgentSession:
             "roiId": roi.roi_id,
         }
 
+    # ------------------------------------------------------------------ resume
+    def restore_from_report(self, rep: Dict[str, Any]) -> None:
+        """Rebuild ROIs, structures and the simulation ledger of a saved run so the agent can continue it.
+
+        Structures are rebuilt from their saved parameters and must reproduce the saved structure_hash,
+        and the ledger hash chain must verify; any mismatch raises ValueError and nothing is restored.
+        """
+        if self.rois or self.structures or self.ledger.records():
+            raise ValueError("session already has state")
+        frame = rep.get("frame") or {}
+        if int(frame.get("frame_idx", -1)) != self.frame_idx:
+            raise ValueError(f"saved run is on frame {frame.get('frame_idx')}, not frame {self.frame_idx}")
+        saved_xy = np.asarray(frame.get("atoms_xy_A") or [], dtype=np.float64).reshape(-1, 2)
+        if saved_xy.shape[0] != self.geo.n or list(frame.get("species") or []) != self.geo.species.tolist():
+            raise ValueError("frameAtoms do not match the saved run's frame (atom count or species differ)")
+        drift = float(np.max(np.abs(saved_xy - self.geo.xy))) if self.geo.n else 0.0
+        if drift > 2e-3:
+            raise ValueError(f"frameAtoms do not match the saved run's frame (positions differ by up to {drift:.4f} A)")
+        try:
+            rois: Dict[str, Roi] = {}
+            for r in rep.get("rois") or []:
+                x0, y0, x1, y1 = (float(v) for v in r["bounds_A"])
+                rois[r["roi_id"]] = Roi(
+                    roi_id=str(r["roi_id"]),
+                    frame_idx=self.frame_idx,
+                    x_min_A=x0,
+                    y_min_A=y0,
+                    x_max_A=x1,
+                    y_max_A=y1,
+                    target_kind=str(r["target_kind"]),
+                    label=str(r.get("label") or r["roi_id"]),
+                    rationale=str(r.get("rationale") or ""),
+                    priority=int(r["priority"]),
+                    anchor_si_idx=None if r.get("anchor_si_idx") is None else int(r["anchor_si_idx"]),
+                    core_indices=[int(i) for i in r["core_atom_indices"]],
+                    created_at=str(r.get("created_at") or _now()),
+                    status=str(r.get("status") or "proposed"),
+                )
+            structures: Dict[str, BuiltStructure] = {}
+            for sv in rep.get("structures") or []:
+                roi = rois.get(sv["roi_id"])
+                if roi is None:
+                    raise ValueError(f"structure {sv['structure_id']} refers to unknown ROI {sv['roi_id']}")
+                p = sv["params"]
+                st = build_structure(
+                    self.geo,
+                    roi,
+                    str(sv["structure_id"]),
+                    p["buffer_width_A"],
+                    p["z_seed_default_A"],
+                    p.get("z_seed_overrides") or None,
+                    p["vacuum_A"],
+                    p["core_xy_mode"],
+                    p["buffer_mode"],
+                    sv.get("rationale") or "restored from saved run",
+                    max(self.max_atoms, len(sv.get("atom_indices") or [])),
+                )
+                if st.structure_hash != sv["structure_hash"]:
+                    raise ValueError(f"structure {st.structure_id} does not rebuild identically (hash mismatch)")
+                if "xy_restraint_k_eV_A2" in p:
+                    st.params["xy_restraint_k_eV_A2"] = p["xy_restraint_k_eV_A2"]
+                st.created_at = str(sv.get("created_at") or st.created_at)
+                structures[st.structure_id] = st
+        except (KeyError, TypeError, ParameterRejected) as exc:
+            raise ValueError(f"saved run cannot be restored: {exc}") from None
+        self.ledger.restore(rep.get("ledger") or [])
+        for rec in self.ledger.records():
+            st = structures.get(rec.structure_id)
+            if st is None or st.structure_hash != rec.structure_hash:
+                self.ledger = SimulationLedger()
+                raise ValueError(f"ledger record {rec.result_id} does not match a restored structure")
+        self.rois = rois
+        self.structures = structures
+        self._roi_seq = max((int(k[3:]) for k in rois if k[3:].isdigit()), default=0)
+        self._struct_seq = max((int(k[1:]) for k in structures if k[1:].isdigit()), default=0)
+        self.findings = copy.deepcopy(rep.get("findings") or [])
+        self.cutoffs = copy.deepcopy(rep.get("cutoffs") or [])
+        self.rejections = copy.deepcopy(rep.get("rejections") or [])
+        trace = rep.get("trace") or {}
+        self.turns = copy.deepcopy(trace.get("turns") or [])
+        self.tool_log = copy.deepcopy(trace.get("tool_log") or [])
+        if not self.objective_note:
+            self.objective_note = str(rep.get("objective_note") or "")
+        self.resumed_from = str(rep.get("run_id") or "")
+
+    def replay_events(self) -> None:
+        """Emit restored state as the events a live run produces, so a client can rebuild its view."""
+        for roi in self.rois.values():
+            self.emit("roi", {**roi.as_dict(self.geo), "core_atom_indices": roi.core_indices})
+        for st in self.structures.values():
+            self.emit("structure", st.ui_payload())
+        for rec in self.ledger.records():
+            self.emit("ledger_record", self._ledger_ui(rec, self.structures[rec.structure_id]))
+        for t in self.turns:
+            self.emit("turn", t)
+        for c in self.tool_log:
+            self.emit("tool_call", {**c, "result": _shrink(c.get("result"), 4000)})
+        for c in self.cutoffs:
+            self.emit("cutoff", c)
+        for f in self.findings:
+            self.emit("finding", f)
+            if f.get("type") == "finding" and f["roi_id"] in self.rois:
+                recs = [r for r in (self.ledger.get(i) for i in f.get("cited_result_ids") or []) if r]
+                review = self._site_review(self.rois[f["roi_id"]], recs, f.get("interpretation", ""))
+                if review:
+                    self.emit("site_review", review)
+
     # ------------------------------------------------------------------ report
     def report(self) -> Dict[str, Any]:
         integrity = self.ledger.verify()
@@ -528,6 +639,7 @@ class AgentSession:
         return {
             "schema": "graphene-agent-report/1",
             "run_id": self.run_id,
+            "resumed_from": self.resumed_from,
             "started_at": self.started_at,
             "finished_at": self.finished_at,
             "status": "error" if self.error else ("complete" if self.finished else ("cancelled" if self.cancelled.is_set() else "incomplete")),
@@ -781,6 +893,71 @@ def system_prompt(session: AgentSession) -> str:
         f"and at most {b['max_atoms_per_structure']} atoms per structure. MD cost scales with atoms x steps; keep structures and step counts proportionate.\n"
         "Every action tool requires a 'rationale'. Keep reasoning concise and physical."
     )
+
+
+def _fmt_outputs(rec: LedgerRecord) -> str:
+    o = rec.outputs
+    if rec.kind == "relax":
+        bits = [
+            "converged" if o.get("converged") else "NOT converged",
+            f"dE {o.get('energy_change_eV')} eV",
+            f"final fmax {o.get('final_fmax_eV_A')} eV/A",
+        ]
+    else:
+        bits = [f"mean T {o.get('mean_temperature_K')} K", f"{o.get('simulated_time_fs')} fs"]
+    return ", ".join(bits)
+
+
+def resume_user_prompt(session: AgentSession) -> str:
+    """Briefing for a fresh LLM conversation that continues a restored run."""
+    o = session.overview
+    b = session.budget_state()
+    out = [
+        f"You are RESUMING run {session.resumed_from} on frame {session.frame_idx} ({o['n_atoms']} columns: {o['n_C']} C, {o['n_Si']} Si; "
+        f"FOV {o['fov_A']} A). The previous conversation ended; the server restored its state from the saved report and verified it "
+        "(ledger hash chain intact, every structure rebuilt identically).",
+        f"Budget now: {b['rois_simulated']}/{b['max_rois_simulated']} ROIs simulated, {b['simulations_run']} simulations in the ledger, "
+        f"at most {b['max_sims_per_roi']} simulation calls per ROI.",
+        "",
+        "ROIs:",
+    ]
+    for roi in session.rois.values():
+        out.append(
+            f"- {roi.roi_id} [{roi.status}] {roi.target_kind} P{roi.priority} bounds "
+            f"[{roi.x_min_A}, {roi.y_min_A}, {roi.x_max_A}, {roi.y_max_A}] A, anchor Si {roi.anchor_si_idx}: {roi.rationale[:200]}"
+        )
+    if session.structures:
+        out += ["", "Structures:"]
+        for st in session.structures.values():
+            p = st.params
+            out.append(
+                f"- {st.structure_id} for {st.roi_id}: {st.n_atoms} atoms, buffer {p['buffer_width_A']} A, z0 {p['z_seed_default_A']} A, "
+                f"xy {p['core_xy_mode']}, buffer {p['buffer_mode']}"
+            )
+    if session.ledger.records():
+        out += ["", "Ledger results (immutable; cite these ids):"]
+        for rec in session.ledger.records():
+            out.append(f"- {rec.result_id} {rec.kind} {rec.structure_id}/{rec.roi_id}: {_fmt_outputs(rec)}")
+    if session.findings:
+        out += ["", "Findings already submitted:"]
+        for f in session.findings:
+            extra = f" ({f.get('confidence')}, cites {', '.join(f.get('cited_result_ids') or [])})" if f["type"] == "finding" else ""
+            out.append(f"- {f['roi_id']}: {f['type']}{extra}")
+    if session.cutoffs:
+        out += ["", "Committed cutoffs: " + "; ".join(f"{c.get('pair')} = {c.get('cutoff_A')} A from {c.get('source_result_id')}" for c in session.cutoffs)]
+    recent = [t for t in session.turns if t.get("assistant_text")][-2:]
+    if recent:
+        out += ["", "Your last notes before the stop:"]
+        for t in recent:
+            out.append(f"- turn {t['turn']}: " + " ".join(t["assistant_text"])[:600])
+    note = f" User note: {session.objective_note}" if session.objective_note else ""
+    out += [
+        "",
+        "Continue the workflow: do not repeat simulations already in the ledger; submit findings for simulated ROIs that lack one; "
+        "propose and simulate further ROIs only if warranted and within budget; then call finish_run. "
+        "Use get_result for full details of any listed result." + note,
+    ]
+    return "\n".join(out)
 
 
 def initial_user_prompt(session: AgentSession) -> str:
