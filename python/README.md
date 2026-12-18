@@ -119,8 +119,8 @@ bun run dev   # server.ts proxies /api/agent/* to PYTHON_AGENT_URL (default http
 
 ### Running MACE locally (NVIDIA GPU or CPU)
 
-No code changes are needed: the server picks `cuda` + `float32` when `torch.cuda.is_available()`, otherwise
-`cpu` + `float64` (override with `MACE_DTYPE`). CUDA requires an NVIDIA GPU (`nvidia-smi` must work);
+No code changes are needed: the server picks `cuda` when `torch.cuda.is_available()`, otherwise `cpu`, and uses
+`float64` on both (override with `MACE_DTYPE`, see Reproducibility below). CUDA requires an NVIDIA GPU (`nvidia-smi` must work);
 Intel/AMD integrated graphics fall back to CPU.
 
 ```powershell
@@ -141,6 +141,12 @@ python -m graphene_lab.agent.server --host 127.0.0.1 --port 8765
 `GET http://127.0.0.1:8765/api/agent/health` should report `backend: mace` and the device. MACE-MP-0 weights
 download to `~/.cache/mace` on first use. On CPU, relaxing a 100–300 atom ROI takes seconds to tens of seconds;
 short MD is slower, so keep the ROI budget small for demos.
+
+**Reproducibility.** MD is seeded (`seed`, default 7) and MACE runs in `float64` by default on every device
+(`MACE_DTYPE=float32` opts in for speed, but CUDA float32 is not bitwise deterministic: two identical runs differ
+around the 6th decimal of the potential energy). `tests/test_agent_workflow.py MaceReproducibilityTests` checks
+run-to-run equality on one machine. Across different machines MD trajectories eventually diverge (chaos), so only
+their statistics agree; the static reference values below agree to stated tolerances.
 
 Reports are stored in `python/runs/<run_id>/report.{json,html}` (override with `AGENT_RUNS_DIR`) and are
 downloadable from the Defect Agent tab. For an offline UI demo without an LLM key, start the agent server with
