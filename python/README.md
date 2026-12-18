@@ -106,7 +106,7 @@ tagged `backend="surrogate"` with that description in the UI, ledger and report.
 # on the GPU box
 git clone https://github.com/mevikash/GrapheneFFM && cd GrapheneFFM/python
 python -m venv .venv && . .venv/bin/activate
-pip install torch --index-url https://download.pytorch.org/whl/cu121   # match your CUDA
+pip install torch==2.9.0 --index-url https://download.pytorch.org/whl/cu129   # match your CUDA
 pip install numpy ase mace-torch
 export ANTHROPIC_API_KEY=...            # LLM keys live on the agent server
 python -m graphene_lab.agent.server --host 127.0.0.1 --port 8765
@@ -126,12 +126,14 @@ Intel/AMD integrated graphics fall back to CPU.
 ```powershell
 cd python
 python -m venv .venv; .venv\Scripts\Activate.ps1      # Python 3.11/3.12 if 3.13 wheels are missing
-# NVIDIA GPU: pick the cuXXX index matching the CUDA version shown by nvidia-smi
-pip install torch --index-url https://download.pytorch.org/whl/cu124
+# NVIDIA GPU: pick a cuXXX index that has wheels for your Python (cu129 does for 3.12).
+# torch 2.16 removed torch.jit.script, which e3nn 0.4.4 (pinned by mace-torch) needs: stay on torch < 2.10.
+pip uninstall -y torch   # "Requirement already satisfied" would otherwise keep an existing CPU wheel
+pip install torch==2.9.0 --index-url https://download.pytorch.org/whl/cu129
 # CPU only:
-# pip install torch --index-url https://download.pytorch.org/whl/cpu
+# pip install torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu
 pip install numpy ase mace-torch
-python -c "import torch; print(torch.cuda.is_available())"
+python -c "import torch; print(torch.__version__, torch.cuda.is_available())"   # expect 2.9.0+cu129 True
 $env:GRAPHENE_SIM_BACKEND="mace"   # fail loudly instead of silently falling back to the surrogate
 python -m graphene_lab.agent.server --host 127.0.0.1 --port 8765
 ```
