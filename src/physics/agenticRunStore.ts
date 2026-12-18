@@ -15,6 +15,7 @@ import type {
   AgenticRunState,
   LlmProviderId,
 } from './types';
+import { DEMO_REPORT_HTML_URL, DEMO_RUN_URL } from './demoMode';
 
 export type AgentProviderChoice = LlmProviderId | 'scripted';
 
@@ -47,6 +48,8 @@ export interface AgenticStoreState {
   savedRunsError: string | null;
   /** True while `run` is a server-side run being followed by polling rather than our own stream. */
   following: boolean;
+  /** True while a recorded demo run is being replayed. */
+  replaying: boolean;
 }
 
 export interface AgentRunSummary {
@@ -103,6 +106,7 @@ let state: AgenticStoreState = {
   savedRuns: [],
   savedRunsError: null,
   following: false,
+  replaying: false,
 };
 const listeners = new Set<() => void>();
 let abortCtrl: AbortController | null = null;
@@ -135,7 +139,7 @@ export function useAgenticRunStore(): AgenticStoreState {
   return useSyncExternalStore(subscribe, getAgenticState);
 }
 
-function reduceEvent(prev: AgenticRunState, event: string, p: Record<string, unknown>): AgenticRunState {
+export function reduceEvent(prev: AgenticRunState, event: string, p: Record<string, unknown>): AgenticRunState {
   const s: AgenticRunState = { ...prev };
   switch (event) {
     case 'run_started':
@@ -287,6 +291,7 @@ export async function startAgenticRun(frameIdx: number, body: Record<string, unk
     selectedRoi: null,
     appliedCutoffs: false,
     following: false,
+    replaying: false,
     runMeta: { provider, model: llm?.model ?? model, settings, startedAtIso: new Date().toISOString(), resumedFrom },
     run: { ...EMPTY_RUN_STATE(frameIdx), status: 'running', statusMessage: 'Connecting to agent server…' },
   }));
@@ -369,33 +374,59 @@ export async function refreshAgenticRuns(): Promise<void> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type RawReport = Record<string, any>;
 
+/** Where a run's report downloads live; the static demo serves them from ./demo/ instead of the server. */
+interface ReportUrls {
+  json: string;
+  html: string;
+}
+
+const serverReportUrls = (runId: string): ReportUrls => ({
+  json: `/api/agent/runs/${runId}/report.json`,
+  html: `/api/agent/runs/${runId}/report.html`,
+});
+
+const DEMO_REPORT_URLS: ReportUrls = { json: DEMO_RUN_URL, html: DEMO_REPORT_HTML_URL };
+
+function reportStructures(rep: RawReport): Record<string, AgentStructure> {
+  const structures: Record<string, AgentStructure> = {};
+  for (const st of (rep.structures ?? []) as AgentStructure[]) structures[st.structure_id] = st;
+  return structures;
+}
+
+function reportRoi(r: RawReport): AgentRoi {
+  const { structures: _ids, ...roi } = r;
+  return roi as AgentRoi;
+}
+
+// Persisted ledger records keep heavy arrays under `arrays`; the UI wants the streamed shape.
+function flattenLedgerRecord(rec: RawReport, frameIdx: number, structures: Record<string, AgentStructure>): AgentLedgerRecord {
+  const { arrays, ...rest } = rec;
+  return {
+    ...rest,
+    frame_idx: frameIdx,
+    atom_indices: structures[rec.structure_id]?.atom_indices ?? [],
+    relaxed_z_A: arrays?.relaxed_z_A,
+    energy_trace: arrays?.energy_trace,
+    temperature_trace_K: arrays?.temperature_trace_K,
+  } as AgentLedgerRecord;
+}
+
 /** Map a server report (report.json / live snapshot) onto the panel's run state. */
-function reportToRunState(rep: RawReport): AgenticRunState {
+function reportToRunState(rep: RawReport, urls?: ReportUrls): AgenticRunState {
   const runId = String(rep.run_id);
   const frameIdx = Number(rep.frame?.frame_idx ?? 0);
   const raw = String(rep.status);
   const status: AgenticRunState['status'] =
     raw === 'running' ? 'running' : raw === 'complete' ? 'complete' : raw === 'error' ? 'error' : 'cancelled';
-  const structures: Record<string, AgentStructure> = {};
-  for (const st of (rep.structures ?? []) as AgentStructure[]) structures[st.structure_id] = st;
+  const structures = reportStructures(rep);
   const rois: Record<string, AgentRoi> = {};
   for (const r of (rep.rois ?? []) as RawReport[]) {
-    const { structures: _ids, ...roi } = r;
-    rois[String(roi.roi_id)] = roi as AgentRoi;
+    const roi = reportRoi(r);
+    rois[roi.roi_id] = roi;
   }
-  // Persisted ledger records keep heavy arrays under `arrays`; the UI wants the streamed shape.
-  const ledger = ((rep.ledger ?? []) as RawReport[]).map((rec) => {
-    const { arrays, ...rest } = rec;
-    return {
-      ...rest,
-      frame_idx: frameIdx,
-      atom_indices: structures[rec.structure_id]?.atom_indices ?? [],
-      relaxed_z_A: arrays?.relaxed_z_A,
-      energy_trace: arrays?.energy_trace,
-      temperature_trace_K: arrays?.temperature_trace_K,
-    } as AgentLedgerRecord;
-  });
+  const ledger = ((rep.ledger ?? []) as RawReport[]).map((rec) => flattenLedgerRecord(rec, frameIdx, structures));
   const finished = status !== 'running';
+  const links = urls ?? serverReportUrls(runId);
   return {
     runId,
     frameIdx,
@@ -417,8 +448,25 @@ function reportToRunState(rep: RawReport): AgenticRunState {
     toolLog: (rep.trace?.tool_log ?? []) as AgentToolLogEntry[],
     integrity: finished ? (rep.integrity as AgenticRunState['integrity']) : undefined,
     finalSummary: rep.final_summary || undefined,
-    reportJsonUrl: finished ? `/api/agent/runs/${runId}/report.json` : undefined,
-    reportHtmlUrl: finished ? `/api/agent/runs/${runId}/report.html` : undefined,
+    reportJsonUrl: finished ? links.json : undefined,
+    reportHtmlUrl: finished ? links.html : undefined,
+  };
+}
+
+function reportRunMeta(rep: RawReport, form: AgenticRunForm): NonNullable<AgenticStoreState['runMeta']> {
+  const budget = (rep.budget ?? {}) as RawReport;
+  return {
+    provider: (rep.llm?.provider ?? 'scripted') as AgentProviderChoice,
+    model: String(rep.llm?.model ?? ''),
+    settings: {
+      baseUrl: '',
+      maxRois: Number(budget.max_rois_simulated ?? form.maxRois),
+      maxSimsPerRoi: Number(budget.max_sims_per_roi ?? form.maxSimsPerRoi),
+      maxAtoms: Number(budget.max_atoms_per_structure ?? form.maxAtoms),
+      note: String(rep.objective_note ?? ''),
+    },
+    startedAtIso: String(rep.started_at ?? new Date().toISOString()),
+    resumedFrom: rep.resumed_from ? String(rep.resumed_from) : undefined,
   };
 }
 
@@ -432,8 +480,8 @@ async function fetchRunReport(runId: string): Promise<RawReport> {
   return j;
 }
 
-function applyReport(rep: RawReport, fx: AgenticRunSideEffects, seen: Set<string>): AgenticRunState {
-  const next = reportToRunState(rep);
+function applyReport(rep: RawReport, fx: AgenticRunSideEffects, seen: Set<string>, urls?: ReportUrls): AgenticRunState {
+  const next = reportToRunState(rep, urls);
   const runId = next.runId as string;
   live = { runId, rois: { ...next.rois } };
   // Push ROI boxes / site reviews into App state, once per ROI+structure.
@@ -455,24 +503,11 @@ function applyReport(rep: RawReport, fx: AgenticRunSideEffects, seen: Set<string
       origin: 'session',
     } as unknown as AgentSiteReview);
   }
-  const budget = (rep.budget ?? {}) as RawReport;
   setAgenticState((s) => ({
     ...s,
     run: next,
     following: next.status === 'running',
-    runMeta: {
-      provider: (rep.llm?.provider ?? 'scripted') as AgentProviderChoice,
-      model: String(rep.llm?.model ?? ''),
-      settings: {
-        baseUrl: '',
-        maxRois: Number(budget.max_rois_simulated ?? s.form.maxRois),
-        maxSimsPerRoi: Number(budget.max_sims_per_roi ?? s.form.maxSimsPerRoi),
-        maxAtoms: Number(budget.max_atoms_per_structure ?? s.form.maxAtoms),
-        note: String(rep.objective_note ?? ''),
-      },
-      startedAtIso: String(rep.started_at ?? new Date().toISOString()),
-      resumedFrom: rep.resumed_from ? String(rep.resumed_from) : undefined,
-    },
+    runMeta: reportRunMeta(rep, s.form),
   }));
   syncRunRecord(fx);
   return next;
@@ -488,7 +523,7 @@ export async function loadAgenticRun(runId: string, fx: AgenticRunSideEffects): 
   const token = ++followToken;
   const seen = new Set<string>();
   const first = applyReport(await fetchRunReport(runId), fx, seen);
-  setAgenticState((s) => ({ ...s, selectedRoi: null, appliedCutoffs: false }));
+  setAgenticState((s) => ({ ...s, selectedRoi: null, appliedCutoffs: false, replaying: false }));
   if (first.status === 'running') {
     void (async () => {
       let failures = 0;
@@ -521,6 +556,166 @@ export async function stopAgenticRun(): Promise<void> {
   const id = live.runId ?? state.run.runId;
   if (id) await fetch(`/api/agent/runs/${id}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
   abortCtrl?.abort();
+}
+
+export interface ReplayEvent {
+  event: string;
+  payload: Record<string, unknown>;
+  /** Pause before this event, in ms at 1x speed. */
+  delayMs: number;
+}
+
+const SIM_TOOLS = new Set(['run_mace_relax', 'run_mace_md']);
+
+/**
+ * Turn a finished report back into the event stream the live run would have sent. Payloads are the
+ * report's own objects, so every number shown during the replay is the recorded ledger value.
+ */
+export function buildReplayEvents(rep: RawReport, urls: ReportUrls = DEMO_REPORT_URLS): ReplayEvent[] {
+  const frameIdx = Number(rep.frame?.frame_idx ?? 0);
+  const structures = reportStructures(rep);
+  const rois = new Map(((rep.rois ?? []) as RawReport[]).map((r) => [String(r.roi_id), reportRoi(r)]));
+  const ledger = new Map(((rep.ledger ?? []) as RawReport[]).map((r) => [String(r.result_id), flattenLedgerRecord(r, frameIdx, structures)]));
+  const findings = (rep.findings ?? []) as AgentFinding[];
+  const cutoffs = [...((rep.cutoffs ?? []) as AgentCutoff[])];
+  const emitted = new Set<string>();
+  const out: ReplayEvent[] = [];
+  const push = (event: string, payload: unknown, delayMs = 0) => out.push({ event, payload: payload as Record<string, unknown>, delayMs });
+  const emitRoi = (id: string, delayMs = 0) => {
+    const roi = rois.get(id);
+    if (!roi || emitted.has(`roi:${id}`)) return;
+    emitted.add(`roi:${id}`);
+    push('roi', { ...roi, status: 'proposed' }, delayMs);
+  };
+  const emitStructure = (id: string, delayMs = 0) => {
+    const st = structures[id];
+    if (!st || emitted.has(`st:${id}`)) return;
+    emitRoi(st.roi_id);
+    emitted.add(`st:${id}`);
+    push('structure', st, delayMs);
+  };
+  const emitLedger = (id: string, delayMs = 0) => {
+    const rec = ledger.get(id);
+    if (!rec || emitted.has(`rec:${id}`)) return;
+    emitStructure(rec.structure_id);
+    emitted.add(`rec:${id}`);
+    push('ledger_record', rec, delayMs);
+  };
+  const emitFinding = (roiId: string, delayMs = 0) => {
+    const f = [...findings].reverse().find((x) => x.roi_id === roiId);
+    if (!f || emitted.has(`f:${roiId}`)) return;
+    emitRoi(roiId);
+    emitted.add(`f:${roiId}`);
+    push('finding', f, delayMs);
+  };
+
+  const budget = (rep.budget ?? {}) as RawReport;
+  push('run_started', {
+    run_id: rep.run_id,
+    simulation_backend: rep.simulation_backend,
+    budget: { ...budget, rois_simulated: 0, simulations_run: 0, rois_remaining: budget.max_rois_simulated },
+  });
+  push('status', { message: `Replaying recorded run ${String(rep.run_id)} (${String(rep.llm?.model ?? 'LLM')} · ${String(rep.simulation_backend?.backend ?? '')})` });
+
+  const toolLog = (rep.trace?.tool_log ?? []) as AgentToolLogEntry[];
+  for (const turn of (rep.trace?.turns ?? []) as AgenticRunState['turns']) {
+    push('turn', turn, 700);
+    for (const call of toolLog.filter((c) => c.turn === turn.turn)) {
+      const res = (call.result && typeof call.result === 'object' ? call.result : {}) as Record<string, unknown>;
+      const ok = call.status === 'ok';
+      if (ok && SIM_TOOLS.has(call.tool) && typeof res.result_id === 'string') {
+        // Simulations took minutes on the GPU; pause longer so the replay reads like the live run.
+        push('status', { message: `Turn ${turn.turn}: ${call.tool} on ${String(res.structure_id ?? '')} (recorded result ${res.result_id})` }, 400);
+        push('tool_call', call, 1400);
+        emitLedger(res.result_id);
+        continue;
+      }
+      push('tool_call', call, 350);
+      if (!ok) continue;
+      if (call.tool === 'propose_roi' && typeof res.roi_id === 'string') emitRoi(res.roi_id);
+      else if (call.tool === 'build_structure' && typeof res.structure_id === 'string') emitStructure(res.structure_id);
+      else if (call.tool === 'submit_roi_finding' && typeof res.roi_id === 'string') emitFinding(res.roi_id);
+      else if (call.tool === 'commit_cutoff' && cutoffs.length) push('cutoff', cutoffs.shift());
+    }
+  }
+
+  // Safety net: anything the tool log did not account for still ends up in the final state.
+  for (const id of rois.keys()) emitRoi(id);
+  for (const id of Object.keys(structures)) emitStructure(id);
+  for (const id of ledger.keys()) emitLedger(id);
+  for (const f of findings) emitFinding(f.roi_id);
+  for (const c of cutoffs) push('cutoff', c);
+  for (const review of (rep.site_reviews ?? []) as RawReport[]) push('site_review', review);
+  push(
+    'complete',
+    {
+      status: rep.status,
+      integrity: rep.integrity,
+      final_summary: rep.final_summary,
+      llm: rep.llm,
+      report_json_url: urls.json,
+      report_html_url: urls.html,
+    },
+    700
+  );
+  return out;
+}
+
+async function fetchDemoReport(): Promise<RawReport> {
+  const r = await fetch(DEMO_RUN_URL);
+  if (!r.ok) throw new Error(`Could not load the recorded demo run (HTTP ${r.status}).`);
+  return (await r.json()) as RawReport;
+}
+
+/** Show the recorded demo run in its finished state. Resolves to the run's frame index. */
+export async function loadDemoRun(fx: AgenticRunSideEffects): Promise<number> {
+  const rep = await fetchDemoReport();
+  followToken++;
+  const run = applyReport(rep, fx, new Set(), DEMO_REPORT_URLS);
+  setAgenticState((s) => ({
+    ...s,
+    selectedRoi: null,
+    appliedCutoffs: false,
+    replaying: false,
+    run: { ...s.run, statusMessage: `Recorded run ${run.runId} (${String(rep.llm?.model ?? '')}, finished ${String(rep.finished_at ?? '').slice(0, 10)})` },
+  }));
+  return run.frameIdx;
+}
+
+/**
+ * Replay the recorded demo run through the same event reducer the live stream uses, so the panel
+ * animates exactly as it did during the real run. Resolves to the run's frame index once started.
+ */
+export async function replayDemoRun(fx: AgenticRunSideEffects, speed = 1): Promise<number> {
+  const rep = await fetchDemoReport();
+  const token = ++followToken;
+  const frameIdx = Number(rep.frame?.frame_idx ?? 0);
+  const events = buildReplayEvents(rep);
+  live = { runId: null, rois: {} };
+  setAgenticState((s) => ({
+    ...s,
+    selectedRoi: null,
+    appliedCutoffs: false,
+    following: false,
+    replaying: true,
+    runMeta: reportRunMeta(rep, s.form),
+    run: { ...EMPTY_RUN_STATE(frameIdx), status: 'running', statusMessage: 'Starting replay…' },
+  }));
+  void (async () => {
+    for (const e of events) {
+      if (e.delayMs > 0) await new Promise((res) => setTimeout(res, e.delayMs / speed));
+      if (token !== followToken) return;
+      handleEvent(e.event, e.payload, fx);
+    }
+    setAgenticState((s) => ({ ...s, replaying: false }));
+    fx.onFinished?.();
+  })();
+  return frameIdx;
+}
+
+export function stopDemoReplay(): void {
+  followToken++;
+  setAgenticState((s) => ({ ...s, replaying: false, run: { ...s.run, status: 'cancelled', statusMessage: 'Replay stopped.' } }));
 }
 
 /** Full client-side trace of the current run (works mid-run, before the server report exists). */

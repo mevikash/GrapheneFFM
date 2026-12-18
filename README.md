@@ -60,10 +60,18 @@ GitHub Pages serves only static files. Everything that runs in the browser works
 - CSV and code exports;
 - restoring saved files.
 
-The [LLM agent](#llm-agent) features need servers, so they only work when you run the app locally:
+The [LLM agent](#llm-agent) features need servers, so they only work in full when you run the app locally:
 
-- **LLM parameter tuning** needs the Node server (`server.ts`) and an API key.
-- **The agentic MACE defect workflow** also needs the Python agent server (`python -m graphene_lab.agent.server`, ideally on a GPU with `mace-torch`). `server.ts` passes `/api/agent/*` requests on to `PYTHON_AGENT_URL`.
+- **LLM parameter tuning** needs the Node server (`server.ts`) and an API key. On Pages, the button is disabled and a note explains why.
+- **The agentic MACE defect workflow** also needs the Python agent server (`python -m graphene_lab.agent.server`, ideally on a GPU with `mace-torch`). `server.ts` passes `/api/agent/*` requests on to `PYTHON_AGENT_URL`. On Pages, the Defect Agent tab shows a **recorded real run** instead (Claude with MACE-MP-0 on a GPU), and **Replay recorded run** steps through it turn by turn. The integrity panel and the report downloads also work.
+
+The Pages build sets `VITE_DEMO_MODE=1`, which switches the app to the recorded run in `public/demo/`. To replace that run with another finished one:
+
+```bash
+scripts/update_demo_run.sh python/runs/<run_id>
+```
+
+To preview the Pages build locally, run `VITE_DEMO_MODE=1 bun run build && bunx vite preview`.
 
 ## Getting started
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bot, Check, CheckCircle2, Download, FolderOpen, Play, RefreshCw, ShieldCheck, Square, StepForward } from 'lucide-react';
+import { AlertTriangle, Bot, Check, CheckCircle2, Download, FolderOpen, Info, Play, RefreshCw, ShieldCheck, Square, StepForward } from 'lucide-react';
 import type {
   AgentBackendInfo,
   AgentCutoff,
@@ -18,15 +18,21 @@ import {
   buildAgenticRunExportJson,
   getAgenticState,
   loadAgenticRun,
+  loadDemoRun,
   refreshAgenticRuns,
+  replayDemoRun,
   setAgenticState,
   startAgenticRun,
   stopAgenticRun,
+  stopDemoReplay,
   updateAgenticForm,
   useAgenticRunStore,
   type AgentProviderChoice,
   type AgentRunSummary,
 } from '../physics/agenticRunStore';
+import { DEMO_MODE } from '../physics/demoMode';
+
+const README_GETTING_STARTED = 'https://github.com/mevikash/GrapheneFFM#getting-started';
 
 interface AgenticMacePanelProps {
   frameIdx: number;
@@ -131,7 +137,7 @@ export function AgenticMacePanel({
   const [healthError, setHealthError] = useState<string | null>(null);
   const [showSurrogateDesc, setShowSurrogateDesc] = useState(false);
   // Run, trace and form live in a module-level store so they survive tab switches (unmounts).
-  const { run, form, selectedRoi, appliedCutoffs, savedRuns, savedRunsError, following } = useAgenticRunStore();
+  const { run, form, selectedRoi, appliedCutoffs, savedRuns, savedRunsError, following, replaying, runMeta } = useAgenticRunStore();
   const [loadRunId, setLoadRunId] = useState('');
   const [loadingRun, setLoadingRun] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -152,6 +158,7 @@ export function AgenticMacePanel({
   }, [maxSiPerFrame, maxRois]);
 
   const refreshHealth = useCallback(() => {
+    if (DEMO_MODE) return; // static build: there is no agent server to ask
     fetch('/api/agent/health')
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
@@ -176,6 +183,7 @@ export function AgenticMacePanel({
   }, []);
 
   useEffect(() => {
+    if (DEMO_MODE) return;
     refreshHealth();
     void refreshAgenticRuns();
   }, [refreshHealth]);
@@ -315,6 +323,27 @@ export function AgenticMacePanel({
     [onRemoveBox, onUpsertBox, rawFrames]
   );
 
+  const runFx = { upsertRoiBox, onRecordSiteReview, onUpsertRun, onFinished: refreshHealth };
+
+  const handleDemo = async (mode: 'replay' | 'final') => {
+    setLoadingRun(true);
+    setLoadError(null);
+    try {
+      const fi = await (mode === 'replay' ? replayDemoRun(runFx) : loadDemoRun(runFx));
+      onChangeFrameIdx?.(fi);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingRun(false);
+    }
+  };
+
+  // Static build: show the recorded run on first visit so the tab is never empty.
+  useEffect(() => {
+    if (DEMO_MODE && !getAgenticState().run.runId) void handleDemo('final');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const runBody = (fi: number, extra: Record<string, unknown> = {}) => ({
     frameIdx: fi,
     angstromPerPx,
@@ -414,6 +443,11 @@ export function AgenticMacePanel({
             </p>
           </div>
         </div>
+        {DEMO_MODE ? (
+          <span className="border border-blue-300 bg-blue-50 px-2 py-0.5 font-mono text-[10.5px] text-blue-800">
+            Recorded run{run.backend ? ` · ${run.backend.backend === 'mace' ? 'MACE-MP-0' : run.backend.backend}${run.backend.device ? ` · ${run.backend.device}` : ''}${run.backend.gpu ? ` · ${run.backend.gpu}` : ''}` : ''}
+          </span>
+        ) : (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -427,7 +461,66 @@ export function AgenticMacePanel({
             {keyOk ? `${provider} key on agent server` : `set ${provider} key on agent server`}
           </span>
         </div>
+        )}
       </div>
+
+      {DEMO_MODE && (
+        <>
+          <div className="mt-2 flex items-start gap-2 border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] text-blue-950">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700" />
+            <div>
+              <div className="font-semibold">Live demo: a recorded agent run</div>
+              <div className="mt-0.5">
+                This static site has no agent server, so it shows a real run recorded earlier
+                {runMeta ? ` (${runMeta.provider} ${runMeta.model}` : ''}
+                {runMeta && run.backend ? `, ${run.backend.backend === 'mace' ? 'MACE-MP-0' : run.backend.backend} on ${run.backend.gpu ?? run.backend.device ?? 'CPU'}` : ''}
+                {runMeta ? ')' : ''}
+                {runMeta?.resumedFrom ? ', stopped once and resumed' : ''}. Every number comes from that run&apos;s simulation ledger.
+                To start new runs on your own frames and LLM,{' '}
+                <a href={README_GETTING_STARTED} target="_blank" rel="noreferrer" className="font-semibold underline">
+                  run the app locally
+                </a>
+                .
+              </div>
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {replaying ? (
+              <button type="button" onClick={stopDemoReplay} className="inline-flex h-9 items-center gap-1 border border-rose-600 bg-rose-600 px-3 text-xs font-medium text-white">
+                <Square className="h-3 w-3" />
+                <span>Stop replay</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleDemo('replay')}
+                disabled={loadingRun}
+                className="inline-flex h-9 items-center gap-1.5 border border-blue-600 bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5" />
+                <span>Replay recorded run</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleDemo('final')}
+              disabled={loadingRun}
+              className="inline-flex h-9 items-center gap-1.5 border border-slate-900 bg-slate-900 px-3.5 text-xs font-medium text-white disabled:opacity-50"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span>{replaying ? 'Skip to final result' : 'Show final result'}</span>
+            </button>
+          </div>
+          {loadError && (
+            <div role="alert" className="mt-1 text-[11px] text-rose-700">
+              {loadError}
+            </div>
+          )}
+        </>
+      )}
+
+      {!DEMO_MODE && (
+      <>
 
       {(showSurrogateDesc || health?.backend === 'surrogate') && health && (
         <div className={`mt-2 border px-3 py-2 text-[11px] ${health.backend === 'mace' ? 'border-emerald-200 bg-emerald-50/60 text-emerald-900' : 'border-orange-300 bg-orange-50 text-orange-900'}`}>
@@ -602,6 +695,8 @@ export function AgenticMacePanel({
             Follow it
           </button>
         </div>
+      )}
+      </>
       )}
 
       {(running || run.statusMessage) && (

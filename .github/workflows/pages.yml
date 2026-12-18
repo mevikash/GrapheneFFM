@@ -24,6 +24,9 @@ jobs:
         run: bun run lint
       - name: Build site
         run: bun run build
+        env:
+          # No servers on Pages: the LLM features show the recorded run in public/demo/ instead.
+          VITE_DEMO_MODE: '1'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

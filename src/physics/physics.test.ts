@@ -24,6 +24,7 @@ import {
   evaluateMorseF,
   evaluateMorseU,
 } from './pmfMorse';
+import { buildReplayEvents, EMPTY_RUN_STATE, reduceEvent } from './agenticRunStore';
 import { linearSumAssignment } from './siDynamics';
 import { DEFAULT_ANALYSIS_CONFIG, runFullAnalysis } from './validation';
 import type { AgentSiteReview, RawAtom, StemCoordsPayload } from './types';
@@ -419,4 +420,22 @@ test('Saved-state import round-trips this app\'s own exports and rejects foreign
   const row = computeReferenceComparison(result, m.state.reviewedSites).rows.find((r) => r.id === 'surrogate_si_height')!;
   assert.match(row.method, /1 imported/);
   assert.equal(row.value, 0.712);
+});
+
+test('recorded demo run replays to the same final state as the report', () => {
+  const rep = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'public/demo/agent_run.json'), 'utf-8'));
+  const events = buildReplayEvents(rep);
+  const run = events.reduce((s, e) => reduceEvent(s, e.event, e.payload), EMPTY_RUN_STATE(rep.frame.frame_idx));
+  assert.equal(run.status, 'complete');
+  assert.equal(run.runId, rep.run_id);
+  assert.equal(Object.keys(run.rois).length, rep.rois.length);
+  assert.equal(Object.keys(run.structures).length, rep.structures.length);
+  assert.deepEqual(run.ledger.map((r) => r.result_id), rep.ledger.map((r: { result_id: string }) => r.result_id));
+  assert.equal(run.findings.length, rep.findings.length);
+  assert.equal(run.cutoffs.length, rep.cutoffs.length);
+  assert.equal(run.toolLog.length, rep.trace.tool_log.length);
+  assert.equal(run.integrity?.chain_ok, true);
+  // Each ROI ends in the status the report gives it.
+  for (const roi of rep.rois) assert.equal(run.rois[roi.roi_id].status, roi.status);
+  assert.equal(events.filter((e) => e.event === 'site_review').length, rep.site_reviews.length);
 });

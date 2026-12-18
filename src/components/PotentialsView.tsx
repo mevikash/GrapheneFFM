@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Info } from 'lucide-react';
+import { DEMO_MODE } from '../physics/demoMode';
 import { evaluateMorseF, evaluateMorseU } from '../physics/pmfMorse';
 import type { AnalysisConfig, FullAnalysisResult } from '../physics/types';
 import { MathFormula } from './MathFormula';
@@ -871,12 +872,26 @@ export function PotentialsView({
               <button
                 type="button"
                 onClick={handleRunLlmTune}
-                disabled={tuningLoading}
+                disabled={tuningLoading || DEMO_MODE}
+                title={DEMO_MODE ? 'Needs the Node server and an LLM API key; run the app locally' : undefined}
                 className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 border border-blue-600 bg-blue-600 px-4 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
               >
-                <span>{tuningLoading ? 'Reasoning on 50 Frames…' : 'Tune Parameters with LLM'}</span>
+                <span>{tuningLoading ? 'Reasoning on 50 Frames…' : DEMO_MODE ? 'Tune Parameters with LLM (local only)' : 'Tune Parameters with LLM'}</span>
               </button>
             </div>
+
+            {DEMO_MODE && (
+              <div className="mt-3 flex items-start gap-2 border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] text-blue-950">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700" />
+                <div>
+                  LLM tuning calls an LLM through the app&apos;s Node server, which this static site does not have.{' '}
+                  <a href="https://github.com/mevikash/GrapheneFFM#getting-started" target="_blank" rel="noreferrer" className="font-semibold underline">
+                    Run the app locally
+                  </a>{' '}
+                  with an API key to use it. The Defect Agent tab replays a recorded LLM agent run.
+                </div>
+              </div>
+            )}
 
             {config.llmPriors && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-900">
