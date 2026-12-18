@@ -6,6 +6,7 @@ import { PotentialsView } from './components/PotentialsView';
 import { ReferenceView } from './components/ReferenceView';
 import { SavedStatePanel, summariseImport, type ImportReport } from './components/SavedStatePanel';
 import { DevelopmentStatusPanel } from './components/DevelopmentStatusPanel';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import {
   loadSavedAgentState,
   mergeAgentState,
@@ -360,6 +361,7 @@ export default function App() {
             })()}
 
             <div key={activeTab} className="sci-section">
+            <ErrorBoundary label={`${TABS.find((t) => t.id === activeTab)?.label ?? activeTab} view`}>
             {activeTab === 'stem' && (
               <SavedStatePanel
                 counts={{
@@ -439,6 +441,7 @@ export default function App() {
                 onDownloadTextFile={handleDownloadTextFile}
               />
             )}
+            </ErrorBoundary>
             </div>
           </>
         )}

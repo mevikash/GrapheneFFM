@@ -27,6 +27,7 @@ import type {
   SiEnvironmentClass,
 } from '../physics/types';
 import { AgenticMacePanel } from './AgenticMacePanel';
+import { ErrorBoundary } from './ErrorBoundary';
 import { MathFormula } from './MathFormula';
 import { ScientificLineChart } from './ScientificChart';
 
@@ -1217,6 +1218,7 @@ export function DefectMaceView({
             </div>
           </section>
 
+          <ErrorBoundary label="Agentic MACE panel">
           <AgenticMacePanel
             frameIdx={frameIdx}
             rawFrames={rawFrames}
@@ -1232,6 +1234,7 @@ export function DefectMaceView({
             onDownloadTextFile={onDownloadTextFile}
             onChangeFrameIdx={setFrameIdx}
           />
+          </ErrorBoundary>
 
           <section className="border-t border-slate-300 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
