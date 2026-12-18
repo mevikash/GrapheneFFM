@@ -62,6 +62,8 @@ export default function App() {
   const [reviewedSites, setReviewedSites] = useState<Record<string, AgentSiteReview>>(initialSaved.reviewedSites);
   const [agentRuns, setAgentRuns] = useState<AgentRunRecord[]>(initialSaved.agentRuns);
   const [selectedSiKeys, setSelectedSiKeys] = useState<string[]>([]);
+  // Lifted so the Defect/MACE tab returns to the same frame (e.g. the one an agent run is on).
+  const [maceFrameIdx, setMaceFrameIdx] = useState(0);
   const [optionalMaceOverlay, setOptionalMaceOverlay] = useState<boolean>(
     Object.keys(initialSaved.reviewedSites).length > 0
   );
@@ -405,6 +407,8 @@ export default function App() {
                 onToggleOptionalOverlay={setOptionalMaceOverlay}
                 onResetWorkflow={handleResetAgentWorkflow}
                 onDownloadTextFile={handleDownloadTextFile}
+                frameIdx={maceFrameIdx}
+                onChangeFrameIdx={setMaceFrameIdx}
               />
             )}
 

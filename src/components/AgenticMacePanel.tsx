@@ -1,22 +1,32 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bot, Check, CheckCircle2, Download, Play, ShieldCheck, Square } from 'lucide-react';
+import { AlertTriangle, Bot, Check, CheckCircle2, Download, FolderOpen, Play, RefreshCw, ShieldCheck, Square, StepForward } from 'lucide-react';
 import type {
   AgentBackendInfo,
   AgentCutoff,
   AgentFinding,
   AgentLedgerRecord,
-  AgentRejection,
   AgentRoi,
   AgentRunRecord,
   AgentSiteReview,
   AgentStructure,
-  AgentToolLogEntry,
-  AgenticRunState,
   AnalysisConfig,
   DefectBoundingBox,
   LlmProviderId,
   RawAtom,
 } from '../physics/types';
+import {
+  buildAgenticRunExportJson,
+  getAgenticState,
+  loadAgenticRun,
+  refreshAgenticRuns,
+  setAgenticState,
+  startAgenticRun,
+  stopAgenticRun,
+  updateAgenticForm,
+  useAgenticRunStore,
+  type AgentProviderChoice,
+  type AgentRunSummary,
+} from '../physics/agenticRunStore';
 
 interface AgenticMacePanelProps {
   frameIdx: number;
@@ -30,6 +40,9 @@ interface AgenticMacePanelProps {
   onRemoveBox: (boxId: string) => void;
   onRecordSiteReview: (review: AgentSiteReview) => void;
   onUpsertRun: (run: AgentRunRecord) => void;
+  onDownloadTextFile: (filename: string, content: string, mime: string) => void;
+  /** Jump the view to a loaded run's frame. */
+  onChangeFrameIdx?: (frameIdx: number) => void;
 }
 
 interface AgentHealth {
@@ -49,21 +62,6 @@ const PROVIDERS: Record<LlmProviderId, { label: string; model: string; baseUrl: 
   gemini: { label: 'Google Gemini', model: 'gemini-2.5-pro', baseUrl: '' },
   ollama: { label: 'Ollama / vLLM (local)', model: 'qwen2.5:14b', baseUrl: 'http://localhost:11434/v1' },
 };
-
-const EMPTY_STATE = (frameIdx: number): AgenticRunState => ({
-  runId: null,
-  frameIdx,
-  status: 'idle',
-  statusMessage: '',
-  rois: {},
-  structures: {},
-  ledger: [],
-  findings: [],
-  cutoffs: [],
-  rejections: [],
-  turns: [],
-  toolLog: [],
-});
 
 const ROLE_COLOURS: Record<string, string> = {
   anchor_si: '#FDE047',
@@ -85,6 +83,24 @@ function fmt(v: unknown, d = 3): string {
   return String(v);
 }
 
+function describeSavedRun(r: AgentRunSummary): string {
+  // An older agent server lists bare ids only; show the id rather than invented details.
+  if (r.status === 'unknown') return r.run_id;
+  const when = r.started_at ? new Date(r.started_at).toLocaleString() : r.run_id;
+  const parts = [
+    when,
+    `Fr ${(r.frame_idx ?? 0) + 1}`,
+    String(r.status).toUpperCase(),
+    `${r.n_rois ?? 0} ROIs`,
+    `${r.simulations_run ?? 0} sims`,
+    r.n_findings ? `${r.n_findings} findings` : '',
+    [r.provider, r.model].filter(Boolean).join('/'),
+    r.backend ?? '',
+    r.resumed_from ? `↳ resumed from ${r.resumed_from}` : '',
+  ];
+  return parts.filter(Boolean).join(' · ');
+}
+
 function zColour(z: number): string {
   const t = Math.max(-1, Math.min(1, z / 1.2));
   if (t >= 0) return `rgb(${Math.round(250)},${Math.round(204 - t * 120)},${Math.round(21 + (1 - t) * 40)})`;
@@ -104,6 +120,8 @@ export function AgenticMacePanel({
   onRemoveBox,
   onRecordSiteReview,
   onUpsertRun,
+  onDownloadTextFile,
+  onChangeFrameIdx,
 }: AgenticMacePanelProps) {
   const maxSiPerFrame = useMemo(
     () => rawFrames.reduce((m, f) => Math.max(m, f.filter((a) => a.species === 1).length), 0),
@@ -111,25 +129,26 @@ export function AgenticMacePanel({
   );
   const [health, setHealth] = useState<AgentHealth | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
-  const [provider, setProvider] = useState<LlmProviderId | 'scripted'>('anthropic');
-  const [model, setModel] = useState(PROVIDERS.anthropic.model);
-  const [baseUrl, setBaseUrl] = useState('');
-  const [maxRois, setMaxRois] = useState<number>(0);
-  const [maxSimsPerRoi, setMaxSimsPerRoi] = useState(4);
-  const [maxAtoms, setMaxAtoms] = useState(400);
-  const [note, setNote] = useState('');
-  const [run, setRun] = useState<AgenticRunState>(() => EMPTY_STATE(frameIdx));
-  const [selectedRoi, setSelectedRoi] = useState<string | null>(null);
-  const [appliedCutoffs, setAppliedCutoffs] = useState(false);
   const [showSurrogateDesc, setShowSurrogateDesc] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
+  // Run, trace and form live in a module-level store so they survive tab switches (unmounts).
+  const { run, form, selectedRoi, appliedCutoffs, savedRuns, savedRunsError, following } = useAgenticRunStore();
+  const [loadRunId, setLoadRunId] = useState('');
+  const [loadingRun, setLoadingRun] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const { provider, model, baseUrl, maxRois, maxSimsPerRoi, maxAtoms, note } = form;
+  const setProvider = (v: AgentProviderChoice) => updateAgenticForm({ provider: v });
+  const setModel = (v: string) => updateAgenticForm({ model: v });
+  const setBaseUrl = (v: string) => updateAgenticForm({ baseUrl: v });
+  const setMaxRois = (v: number) => updateAgenticForm({ maxRois: v });
+  const setMaxSimsPerRoi = (v: number) => updateAgenticForm({ maxSimsPerRoi: v });
+  const setMaxAtoms = (v: number) => updateAgenticForm({ maxAtoms: v });
+  const setNote = (v: string) => updateAgenticForm({ note: v });
+  const setSelectedRoi = (v: string | null) => setAgenticState((s) => ({ ...s, selectedRoi: v }));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const runRef = useRef<AgenticRunState>(run);
-  runRef.current = run;
-  const liveRef = useRef<{ runId: string | null; rois: Record<string, AgentRoi> }>({ runId: null, rois: {} });
 
   useEffect(() => {
     if (maxRois === 0 && maxSiPerFrame > 0) setMaxRois(maxSiPerFrame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maxSiPerFrame, maxRois]);
 
   const refreshHealth = useCallback(() => {
@@ -142,7 +161,8 @@ export function AgenticMacePanel({
       .then((h) => {
         setHealth(h);
         setHealthError(null);
-        if (h.defaultProvider && h.defaultProvider in PROVIDERS && h.defaultProvider !== provider && !runRef.current.runId) {
+        const cur = getAgenticState();
+        if (h.defaultProvider && h.defaultProvider in PROVIDERS && h.defaultProvider !== cur.form.provider && !cur.run.runId) {
           const p = h.defaultProvider as LlmProviderId;
           setProvider(p);
           setModel(h.defaultModel || PROVIDERS[p].model);
@@ -157,6 +177,7 @@ export function AgenticMacePanel({
 
   useEffect(() => {
     refreshHealth();
+    void refreshAgenticRuns();
   }, [refreshHealth]);
 
   const frameAtoms = rawFrames[frameIdx] ?? [];
@@ -294,225 +315,63 @@ export function AgenticMacePanel({
     [onRemoveBox, onUpsertBox, rawFrames]
   );
 
-  const syncRunRecord = useCallback(
-    (s: AgenticRunState, status: AgentRunRecord['status']) => {
-      if (!s.runId) return;
-      const turns = s.turns.map((t) => ({
-        turn: t.turn,
-        thoughts: t.assistant_text,
-        calls: s.toolLog
-          .filter((c) => c.turn === t.turn)
-          .map((c) => ({ tool: c.tool, arguments: c.arguments, result: c.result, timestampIso: new Date().toISOString() })),
-      }));
-      onUpsertRun({
-        runId: s.runId,
-        frameIdx: s.frameIdx,
-        anchorSiIdx: -1,
-        provider,
-        model,
-        startedAtIso: new Date().toISOString(),
-        completedAtIso: status === 'running' ? undefined : new Date().toISOString(),
-        status,
-        errorMessage: s.error,
-        turns,
-        committedCutoffs: [],
-        finalNarrative: s.finalSummary ?? '',
-      });
+  const runBody = (fi: number, extra: Record<string, unknown> = {}) => ({
+    frameIdx: fi,
+    angstromPerPx,
+    frameAtoms: rawFrames[fi] ?? [],
+    imagePx: 512,
+    maxRois,
+    maxSimsPerRoi,
+    maxAtoms,
+    objectiveNote: note.trim() || undefined,
+    llm: {
+      provider,
+      model: model.trim() || (provider === 'scripted' ? 'scripted-demo' : PROVIDERS[provider].model),
+      baseUrl: baseUrl.trim() || undefined,
     },
-    [onUpsertRun, provider, model]
-  );
+    ...extra,
+  });
 
-  const handleEvent = useCallback(
-    (event: string, p: Record<string, unknown>) => {
-      // Side effects on parent state must run outside the setRun updater; refs give synchronous
-      // access to run id and ROIs even when several events arrive in one stream chunk.
-      if (event === 'run_started') {
-        liveRef.current = { runId: String(p.run_id), rois: {} };
-      } else if (event === 'roi' && liveRef.current.runId) {
-        const roi = p as unknown as AgentRoi;
-        liveRef.current.rois[roi.roi_id] = roi;
-        upsertRoiBox(liveRef.current.runId, roi);
-      } else if (event === 'structure' && liveRef.current.runId) {
-        const st = p as unknown as AgentStructure;
-        const roi = liveRef.current.rois[st.roi_id];
-        if (roi) upsertRoiBox(liveRef.current.runId, roi, st);
-      } else if (event === 'site_review') {
-        const r = p as Record<string, unknown>;
-        onRecordSiteReview({
-          ...r,
-          recommendedSicCutA: typeof r.recommendedSicCutA === 'number' ? r.recommendedSicCutA : Number.NaN,
-          origin: 'session',
-        } as unknown as AgentSiteReview);
-      }
-      setRun((prev) => {
-        const s: AgenticRunState = { ...prev };
-        switch (event) {
-          case 'run_started':
-            s.runId = String(p.run_id);
-            s.backend = p.simulation_backend as AgentBackendInfo;
-            s.budget = p.budget as AgenticRunState['budget'];
-            s.statusMessage = `Run ${s.runId} started`;
-            break;
-          case 'status':
-            s.statusMessage = String(p.message ?? '');
-            if (p.budget) s.budget = p.budget as AgenticRunState['budget'];
-            break;
-          case 'turn':
-            s.turns = [...s.turns, p as unknown as AgenticRunState['turns'][number]];
-            break;
-          case 'tool_call': {
-            const entry = p as unknown as AgentToolLogEntry;
-            s.toolLog = [...s.toolLog, entry];
-            const res = entry.result as Record<string, unknown> | undefined;
-            if (res && typeof res === 'object' && res.budget) s.budget = res.budget as AgenticRunState['budget'];
-            break;
-          }
-          case 'roi': {
-            const roi = p as unknown as AgentRoi;
-            s.rois = { ...s.rois, [roi.roi_id]: roi };
-            break;
-          }
-          case 'structure': {
-            const st = p as unknown as AgentStructure;
-            s.structures = { ...s.structures, [st.structure_id]: st };
-            const roi = s.rois[st.roi_id];
-            if (roi) s.rois = { ...s.rois, [st.roi_id]: { ...roi, status: 'built' } };
-            break;
-          }
-          case 'sim_progress': {
-            const ph = String(p.phase ?? '');
-            s.simProgress =
-              ph === 'relax'
-                ? `${String(p.structure_id)} relax step ${String(p.step)} · fmax ${fmt(p.fmax_eV_A, 3)} eV/Å`
-                : `${String(p.structure_id)} MD step ${String(p.step)} · T ${fmt(p.temperature_K, 0)} K`;
-            break;
-          }
-          case 'ledger_record': {
-            const rec = p as unknown as AgentLedgerRecord;
-            s.ledger = [...s.ledger, rec];
-            s.simProgress = undefined;
-            const roi = s.rois[rec.roi_id];
-            if (roi && roi.status !== 'reported') s.rois = { ...s.rois, [rec.roi_id]: { ...roi, status: 'simulated' } };
-            break;
-          }
-          case 'rejection':
-            s.rejections = [...s.rejections, p as unknown as AgentRejection];
-            break;
-          case 'finding': {
-            const f = p as unknown as AgentFinding;
-            s.findings = [...s.findings.filter((x) => x.roi_id !== f.roi_id), f];
-            const roi = s.rois[f.roi_id];
-            if (roi) s.rois = { ...s.rois, [f.roi_id]: { ...roi, status: f.type === 'skipped' ? 'skipped' : 'reported' } };
-            break;
-          }
-          case 'cutoff':
-            s.cutoffs = [...s.cutoffs, p as unknown as AgentCutoff];
-            break;
-          case 'complete':
-            s.status = (String(p.status) === 'complete' ? 'complete' : String(p.status) === 'error' ? 'error' : 'cancelled') as AgenticRunState['status'];
-            s.integrity = p.integrity as AgenticRunState['integrity'];
-            s.finalSummary = String(p.final_summary ?? '');
-            s.reportJsonUrl = String(p.report_json_url ?? '');
-            s.reportHtmlUrl = String(p.report_html_url ?? '');
-            s.statusMessage = `Run finished (${String((p.llm as Record<string, unknown>)?.stop_reason ?? s.status)})`;
-            break;
-          case 'error':
-            s.status = 'error';
-            s.error = String(p.error ?? 'Agent run failed');
-            if (p.run_id) {
-              s.reportJsonUrl = `/api/agent/runs/${String(p.run_id)}/report.json`;
-              s.reportHtmlUrl = `/api/agent/runs/${String(p.run_id)}/report.html`;
-            }
-            break;
-          default:
-            break;
-        }
-        return s;
-      });
-    },
-    [upsertRoiBox, onRecordSiteReview]
-  );
+  const handleRun = () => {
+    void startAgenticRun(frameIdx, runBody(frameIdx), { upsertRoiBox, onRecordSiteReview, onUpsertRun, onFinished: refreshHealth });
+  };
 
-  const handleRun = async () => {
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    setSelectedRoi(null);
-    setAppliedCutoffs(false);
-    liveRef.current = { runId: null, rois: {} };
-    setRun({ ...EMPTY_STATE(frameIdx), status: 'running', statusMessage: 'Connecting to agent server…' });
+  // Continue the shown saved run: the server restores its ROIs, structures and ledger, then a fresh
+  // LLM conversation picks up from a briefing of that state.
+  const handleResume = () => {
+    if (!run.runId) return;
+    const fi = run.frameIdx;
+    const done = run.budget?.rois_simulated ?? 0;
+    if (maxRois < done) setMaxRois(done);
+    onChangeFrameIdx?.(fi);
+    void startAgenticRun(fi, runBody(fi, { maxRois: Math.max(maxRois, done), resumeFrom: run.runId }), {
+      upsertRoiBox,
+      onRecordSiteReview,
+      onUpsertRun,
+      onFinished: refreshHealth,
+    });
+  };
+
+  const handleLoadRun = async (runId: string) => {
+    if (!runId) return;
+    setLoadingRun(true);
+    setLoadError(null);
     try {
-      const resp = await fetch('/api/agent/run-stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: ctrl.signal,
-        body: JSON.stringify({
-          frameIdx,
-          angstromPerPx,
-          frameAtoms,
-          imagePx: 512,
-          maxRois,
-          maxSimsPerRoi,
-          maxAtoms,
-          objectiveNote: note.trim() || undefined,
-          llm: {
-            provider,
-            model: model.trim() || (provider === 'scripted' ? 'scripted-demo' : PROVIDERS[provider].model),
-            baseUrl: baseUrl.trim() || undefined,
-          },
-        }),
-      });
-      if (!resp.ok || !resp.body) {
-        const j = await resp.json().catch(() => ({}));
-        throw new Error(String((j as { error?: string }).error ?? `HTTP ${resp.status}`));
-      }
-      const reader = resp.body.getReader();
-      const dec = new TextDecoder();
-      let buf = '';
-      const flush = (block: string) => {
-        let ev = 'message';
-        const data: string[] = [];
-        for (const ln of block.split(/\r?\n/)) {
-          if (ln.startsWith('event:')) ev = ln.slice(6).trim();
-          else if (ln.startsWith('data:')) data.push(ln.slice(5).trim());
-        }
-        if (!data.length) return;
-        try {
-          handleEvent(ev, JSON.parse(data.join('\n')) as Record<string, unknown>);
-        } catch {
-          /* ignore malformed event */
-        }
-      };
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const parts = buf.split('\n\n');
-        buf = parts.pop() ?? '';
-        for (const part of parts) if (part.trim()) flush(part);
-      }
-      if (buf.trim()) flush(buf);
-      setRun((s) => (s.status === 'running' ? { ...s, status: 'error', error: s.error ?? 'Stream ended unexpectedly.' } : s));
-    } catch (err) {
-      if (ctrl.signal.aborted) {
-        setRun((s) => ({ ...s, status: 'cancelled', statusMessage: 'Cancelled by user.' }));
-      } else {
-        setRun((s) => ({ ...s, status: 'error', error: err instanceof Error ? err.message : String(err) }));
-      }
+      const runFrame = await loadAgenticRun(runId, { upsertRoiBox, onRecordSiteReview, onUpsertRun, onFinished: refreshHealth });
+      onChangeFrameIdx?.(runFrame);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
-      abortRef.current = null;
-      refreshHealth();
+      setLoadingRun(false);
     }
   };
 
-  useEffect(() => {
-    if (run.runId && run.status !== 'running') syncRunRecord(run, run.status === 'complete' ? 'complete' : run.status === 'idle' ? 'running' : 'error');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.status, run.runId]);
+  const handleStop = () => {
+    void stopAgenticRun();
+  };
 
-  const handleStop = async () => {
-    const id = liveRef.current.runId ?? runRef.current.runId;
-    if (id) await fetch(`/api/agent/runs/${id}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
-    abortRef.current?.abort();
+  const handleExportTrace = () => {
+    if (run.runId) onDownloadTextFile(`agentic_run_${run.runId}.json`, buildAgenticRunExportJson(), 'application/json');
   };
 
   const latestCut = (pair: AgentCutoff['pair']) => [...run.cutoffs].reverse().find((c) => c.pair === pair);
@@ -526,10 +385,13 @@ export function AgenticMacePanel({
       rCutSicA: sic?.cutoff_A ?? config.rCutSicA,
       rCutSisiA: sisi?.cutoff_A ?? config.rCutSisiA,
     });
-    setAppliedCutoffs(true);
+    setAgenticState((s) => ({ ...s, appliedCutoffs: true }));
   };
 
   const running = run.status === 'running';
+  const activeServerRun = savedRuns.find((r) => r.status === 'running');
+  const savedEntry = savedRuns.find((r) => r.run_id === run.runId);
+  const resumable = Boolean(savedEntry && savedEntry.status !== 'unknown' && savedEntry.status !== 'running');
   const backendBadge = health
     ? health.backend === 'mace'
       ? { cls: 'border-emerald-300 bg-emerald-50 text-emerald-800', text: `MACE-MP-0 · ${health.mace.device}${health.mace.gpu ? ` · ${health.mace.gpu}` : ''}` }
@@ -660,6 +522,22 @@ export function AgenticMacePanel({
             <Play className="h-3.5 w-3.5" />
             <span>Run agent on Frame {frameIdx + 1}</span>
           </button>
+          {run.runId && !running && (
+            <button
+              type="button"
+              onClick={handleResume}
+              disabled={!resumable || !health || health.backend === 'unavailable'}
+              title={
+                resumable
+                  ? `Continue ${run.runId}: its ROIs, structures and ledger are restored and verified on the server, then the agent carries on`
+                  : 'Resume needs the run saved on an up-to-date agent server (restart it if the run list shows ids only)'
+              }
+              className="inline-flex h-9 items-center gap-1.5 border border-blue-600 bg-white px-3.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+            >
+              <StepForward className="h-3.5 w-3.5" />
+              <span>Resume agent</span>
+            </button>
+          )}
           {running && (
             <button type="button" onClick={handleStop} className="inline-flex h-9 items-center gap-1 border border-rose-600 bg-rose-600 px-3 text-xs font-medium text-white">
               <Square className="h-3 w-3" />
@@ -668,6 +546,63 @@ export function AgenticMacePanel({
           )}
         </div>
       </div>
+
+      <div className="mt-2 flex flex-col gap-2 lg:flex-row lg:items-center">
+        <span className="text-[10.5px] font-medium text-slate-600">Saved runs</span>
+        <select
+          value={loadRunId}
+          disabled={(running && !following) || loadingRun}
+          onChange={(e) => setLoadRunId(e.target.value)}
+          className="h-8 flex-1 border border-slate-300 bg-white px-2 font-mono text-[11px] text-slate-900"
+          data-testid="agent-saved-runs"
+        >
+          <option value="">{savedRuns.length ? `Choose one of ${savedRuns.length} runs on the agent server…` : 'No runs on the agent server yet'}</option>
+          {savedRuns.map((r) => (
+            <option key={r.run_id} value={r.run_id}>
+              {describeSavedRun(r)}
+            </option>
+          ))}
+        </select>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleLoadRun(loadRunId)}
+            disabled={!loadRunId || (running && !following) || loadingRun}
+            className="inline-flex h-8 items-center gap-1 border border-slate-900 bg-slate-900 px-3 text-[11px] font-medium text-white disabled:opacity-50"
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            <span>{loadingRun ? 'Loading…' : 'Load run'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void refreshAgenticRuns()}
+            title="Refresh the run list"
+            className="inline-flex h-8 items-center border border-slate-300 px-2 text-slate-700"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+      {(loadError || savedRunsError) && (
+        <div role="alert" className="mt-1 text-[11px] text-rose-700">
+          {loadError ?? `Could not list runs: ${savedRunsError}`}
+        </div>
+      )}
+      {savedRuns.some((r) => r.status === 'unknown') && (
+        <div className="mt-1 text-[11px] text-slate-500">
+          The agent server is running older code (run list shows ids only). Restart it for run summaries and live follow.
+        </div>
+      )}
+      {!running && activeServerRun && activeServerRun.run_id !== run.runId && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+          <span>
+            Run {activeServerRun.run_id} is still going on the agent server (frame {(activeServerRun.frame_idx ?? 0) + 1}).
+          </span>
+          <button type="button" onClick={() => void handleLoadRun(activeServerRun.run_id)} className="font-semibold underline">
+            Follow it
+          </button>
+        </div>
+      )}
 
       {(running || run.statusMessage) && (
         <div className="mt-2 border border-blue-200 bg-blue-50/70 px-3 py-1.5 font-mono text-[11px] text-blue-900">
@@ -715,14 +650,21 @@ export function AgenticMacePanel({
               </div>
             </div>
           )}
-          {run.runId && (run.reportJsonUrl || run.reportHtmlUrl) && (
+          {run.runId && (
             <div className="flex flex-wrap gap-2">
-              <a href={run.reportHtmlUrl} download className="inline-flex items-center gap-1 border border-slate-900 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white">
-                <Download className="h-3 w-3" /> Report (HTML / print to PDF)
-              </a>
-              <a href={run.reportJsonUrl} download className="inline-flex items-center gap-1 border border-slate-300 px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                <Download className="h-3 w-3" /> Report JSON (full trace)
-              </a>
+              <button type="button" onClick={handleExportTrace} className="inline-flex items-center gap-1 border border-slate-300 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                <Download className="h-3 w-3" /> {running ? 'Export live trace so far (JSON)' : 'Export trace (JSON)'}
+              </button>
+              {run.reportHtmlUrl && (
+                <a href={run.reportHtmlUrl} download className="inline-flex items-center gap-1 border border-slate-900 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white">
+                  <Download className="h-3 w-3" /> Report (HTML / print to PDF)
+                </a>
+              )}
+              {run.reportJsonUrl && (
+                <a href={run.reportJsonUrl} download className="inline-flex items-center gap-1 border border-slate-300 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                  <Download className="h-3 w-3" /> Report JSON (server ledger)
+                </a>
+              )}
               {run.cutoffs.length > 0 && (
                 <button type="button" onClick={handleApplyCutoffs} className="inline-flex items-center gap-1 border border-emerald-700 bg-emerald-700 px-2.5 py-1 text-[11px] font-medium text-white">
                   <Check className="h-3 w-3" /> {appliedCutoffs ? 'Ledger cutoffs applied' : 'Apply ledger-derived cutoffs to pipeline'}

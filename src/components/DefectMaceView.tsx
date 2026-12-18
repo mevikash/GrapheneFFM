@@ -51,6 +51,8 @@ interface DefectMaceViewProps {
   onToggleOptionalOverlay: (enabled: boolean) => void;
   onResetWorkflow: () => void;
   onDownloadTextFile: (filename: string, content: string, mime: string) => void;
+  frameIdx: number;
+  onChangeFrameIdx: (frameIdx: number) => void;
 }
 
 const ENV_CLASS_LABELS: { id: 'all' | 'oddities' | SiEnvironmentClass; label: string }[] = [
@@ -127,8 +129,9 @@ export function DefectMaceView({
   onToggleOptionalOverlay,
   onResetWorkflow,
   onDownloadTextFile,
+  frameIdx,
+  onChangeFrameIdx: setFrameIdx,
 }: DefectMaceViewProps) {
-  const [frameIdx, setFrameIdx] = useState(0);
   const [envFilter, setEnvFilter] = useState<'all' | 'oddities' | SiEnvironmentClass>('all');
   const [radiusA, setRadiusA] = useState(8.5);
   const [zSeedA, setZSeedA] = useState(0.55);
@@ -1226,6 +1229,8 @@ export function DefectMaceView({
             onRemoveBox={onRemoveBoundingBox}
             onRecordSiteReview={onRecordSiteReview}
             onUpsertRun={onUpsertRun}
+            onDownloadTextFile={onDownloadTextFile}
+            onChangeFrameIdx={setFrameIdx}
           />
 
           <section className="border-t border-slate-300 pt-2">
