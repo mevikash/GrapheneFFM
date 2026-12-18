@@ -23,7 +23,7 @@ GitHub Pages serves only static files. Everything that runs in the browser works
 - CSV and code exports;
 - restoring saved files.
 
-The **LLM defect agent** and **LLM parameter tuning** need the Node server (`server.ts`) and an API key, so they only work when you run the app locally.
+The **LLM parameter tuning** needs the Node server (`server.ts`) and an API key. The **agentic MACE defect workflow** additionally needs the Python agent server (`python -m graphene_lab.agent.server`, ideally on a GPU with `mace-torch`); `server.ts` proxies `/api/agent/*` to `PYTHON_AGENT_URL`. Both only work when you run the app locally. See [python/README.md](python/README.md#agentic-mace-workflow).
 
 ## Run locally
 
