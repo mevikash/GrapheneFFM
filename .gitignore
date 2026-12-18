@@ -11,5 +11,6 @@ __pycache__/
 *.pyc
 python/.venv/
 .venv/
+.vscode/
 python/runs/
 agent_report.*
