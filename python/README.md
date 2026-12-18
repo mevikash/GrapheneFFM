@@ -151,3 +151,70 @@ their statistics agree; the static reference values below agree to stated tolera
 Reports are stored in `python/runs/<run_id>/report.{json,html}` (override with `AGENT_RUNS_DIR`) and are
 downloadable from the Defect Agent tab. For an offline UI demo without an LLM key, start the agent server with
 `AGENT_ALLOW_SCRIPTED=1` and pick "Scripted demo" as the provider.
+
+## Reproducing the MACE validation values
+
+The MACE-MP-0 numbers used as validation (MACE Reference and Validation tabs, `benchmarks.py`) were originally
+copied from a separate reference project with no recorded protocol. `graphene_lab/mace_reference.py` recomputes
+them from scratch; the output is committed in [`mace_reference/results.json`](mace_reference/results.json)
+(values, full protocol, package versions, model checksum), with relaxed structures in
+`mace_reference/structures/*.extxyz` and an old-vs-new table in
+[`mace_reference/diff_vs_previous.md`](mace_reference/diff_vs_previous.md).
+
+```bash
+cd python
+python -m venv .venv-repro && . .venv-repro/bin/activate        # Windows: .venv-repro\Scripts\Activate.ps1
+pip install torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu   # or a CUDA wheel
+pip install -r requirements-mace-repro.txt                       # Python 3.11/3.12
+python -m graphene_lab.mace_reference run --out my_run           # float64; add --device cuda on an NVIDIA GPU
+python -m graphene_lab.mace_reference compare my_run/results.json
+```
+
+On Windows, create the venv in a short path (e.g. `C:\venvs\mace`): some installed packages contain deeply nested
+files, and installs under a long directory fail with `WinError 206` unless Windows long paths are enabled.
+
+Runtime: about 8 min on an RTX 3090 (`--device cuda`, float64); about 50 min on CPU (3 threads of a 6-core machine).
+Use `--only pristine,sic3` for a quick partial check (`compare` lists the other quantities as "not run").
+
+The committed reference was produced with CUDA float64. Checked before committing: a full CPU float64 run passes
+`compare` on all 32 quantities (largest difference 6e-7, in the Morse De fit parameter; geometries agree to ~1e-13 Å),
+and a clean venv built only from `requirements-mace-repro.txt` with the CPU torch wheel reproduces the partial run to
+~1e-12 Å with the same model checksum.
+
+`compare` prints every quantity next to the committed value and its tolerance (lengths 1e-3 Å, energies 1e-3 eV,
+stiffness/modulus 0.5 %, phonon 0.5 meV, angles 0.1°) and exits non-zero on any FAIL. It warns if your MACE
+checkpoint differs. The expected model is MACE-MP-0 medium, `2023-12-03-mace-128-L1_epoch-199.model`, sha256
+`01bfe22100139f424713cf921144e5509cbe353d67aa9fa1be9c6e1e0ed35845` (downloaded automatically to `~/.cache/mace`).
+
+**Protocol** (all constants are at the top of `mace_reference.py`): pristine lattice by 1D minimisation of the
+primitive-cell energy; Si‑C₃ in an 8×8 supercell (128 atoms) relaxed from three Si heights (basin check); constrained
+bond scans (`FixBondLength`, everything else relaxed, r_eq − 0.15 … + 0.30 Å) fitted with a Morse curve; relaxed bond
+stiffness 1/(bᵀH⁺b) from the exact MACE autograd Hessian; 2D modulus and Poisson ratio from relaxed uniaxial strains;
+Γ phonons from the primitive-cell Hessian plus a 6×6 q-grid; Si‑C₄ in an 8×8 divacancy from flat and corrugated
+seeds; edge Si on unpassivated zigzag and armchair ribbons. BFGS to fmax 1e-3 eV/Å; every relaxation converged.
+
+**Result of the recomputation** (details in `diff_vs_previous.md`): the previous values are reproduced to within
+0.001 Å / 0.2 % for the graphene bond, modulus, Poisson ratio, Si‑C₃ 3D and projected Si–C, Si–C Morse r₀ and k, C–C
+Morse r₀, every Hessian stiffness (C–C pristine and in Si‑C₃, Si–C 3D and projected) and both stiffness ratios,
+Si‑C₄ Si–C and the zigzag-edge Si–C; C–C Morse k agrees to 1.4 %. The Si‑C₃ C–C Hessian stiffness is the mean over
+the 162 C–C bonds more than 4 Å from the Si; bonds touching a Si neighbour are stiffer (30.4 eV/Å², reported
+separately as `hessian_SiC3_CC_first_shell`). Caveats:
+
+- **Phonon:** the previous "Γ-LO / G peak" value (173.7 meV) is MACE's highest phonon anywhere in the Brillouin zone
+  (near K; recomputed 173.4 meV). MACE's Γ-LO is 154.5 meV, i.e. −21 % against the 196 meV G peak, not −11 %.
+- **Si height above the lattice plane** depends on supercell size (1.57 → 1.84 Å from 6×6 to 12×12) because the sheet
+  domes around the Si; the 8×8 value is 1.681 Å (previous 1.715). Treat it as indicative, not converged. The local
+  Si‑C₃ geometry (bond lengths, neighbour drop) is converged to < 0.001 Å at 8×8.
+- **Si‑C₄:** MACE relaxes back to flat from every corrugated start (corrugation 0.002 Å, ΔE ≈ 0 eV); it does not
+  reproduce the DFT corrugation (±0.2 Å, −0.22 eV). This confirms the previous conclusion.
+- **Armchair-pentagon edge** values depend on how the edge structure is built (1.837 Å / 96.1° here vs 1.847 Å / 97.9°
+  previously); both are shorter and wider than experiment (1.94 ± 0.10 Å, 93 ± 4°).
+- Morse `a` and `De` trade off against each other in the fit; quote r₀ and k.
+
+**Not recomputed** (from the original reference export): all Tersoff columns, the step6 "MACE + measured noise"
+statistics (spreads, medians, shells, labels), and STEM-derived quantities (calibration, noise, dynamics, Role A/B).
+
+**App data:** `src/data/reference/*.json`, which the app reads, holds the recomputed values (written by
+`python -m graphene_lab.mace_reference apply`: MACE fields only, the corrected phonon row, the caveats shown on the MACE
+Reference tab, and `PROVENANCE.md`). `tests/test_python_repo.py` and `src/physics/physics.test.ts` check that the app
+data equals `results.json`, so the two cannot drift apart.

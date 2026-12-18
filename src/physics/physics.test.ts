@@ -229,10 +229,14 @@ test('All-frame Si oddity taxonomy catalogs ALL unique molecular environments wi
 });
 
 test('Reference data loads the MACE-MP-0 and DFT values', () => {
-  assert.ok(Math.abs(REFERENCE_DATA.mace.SiC.r0 - 1.804) < 0.001);
-  assert.ok(Math.abs(REFERENCE_DATA.mace.CC.k - 33.03) < 0.01);
+  // MACE values must be exactly those recomputed by python -m graphene_lab.mace_reference run
+  const repro = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'python/mace_reference/results.json'), 'utf-8'),
+  ).summary as Record<string, number>;
+  assert.ok(Math.abs(REFERENCE_DATA.mace.SiC.r0 - repro.morse_SiC_r0_A) < 1e-5);
+  assert.ok(Math.abs(REFERENCE_DATA.mace.CC.k - repro.morse_CC_k_eV_A2) < 1e-4);
   assert.equal(REFERENCE_DATA.dft.sic3R0, 1.762);
-  assert.ok(Math.abs(REFERENCE_DATA.ratio.maceMorse - 0.53) < 0.005);
+  assert.ok(Math.abs(REFERENCE_DATA.ratio.maceMorse - repro.ratio_morse_SiC_CC) < 1e-3);
   assert.equal(REFERENCE_DATA.validation.length, 22);
   assert.ok(REFERENCE_DATA.measured.sic3Fold.data_SiC_A_lo < REFERENCE_DATA.measured.sic3Fold.data_SiC_A_hi);
 });

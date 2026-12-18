@@ -48,6 +48,70 @@ def _load_real_stem_frames():
     return frames
 
 
+class MaceReferenceConsistencyTests(unittest.TestCase):
+    """The app's MACE numbers must be exactly the ones in mace_reference/results.json (no MACE needed)."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from graphene_lab.mace_reference import LITERATURE_MAP
+
+        cls.lit_map = LITERATURE_MAP
+        cls.doc = json.loads((PYTHON_DIR / "mace_reference" / "results.json").read_text(encoding="utf-8"))
+        cls.s = cls.doc["summary"]
+        ref_dir = ROOT_DIR / "src" / "data" / "reference"
+        cls.data = json.loads((ref_dir / "data.json").read_text(encoding="utf-8"))
+        cls.report = json.loads((ref_dir / "force_field_report.json").read_text(encoding="utf-8"))
+
+    def test_morse_and_hessian_match_results(self) -> None:
+        law = self.report["interaction_law"]
+        for bond in ("CC", "SiC"):
+            self.assertAlmostEqual(law["mace"][bond]["r0"], self.s[f"morse_{bond}_r0_A"], places=5)
+            self.assertAlmostEqual(law["mace"][bond]["k"], self.s[f"morse_{bond}_k_eV_A2"], places=4)
+            row = next(r for r in self.data["law"]["morse"] if r["method"] == "mace" and r["bond"] == bond)
+            self.assertAlmostEqual(row["k_morse"], self.s[f"morse_{bond}_k_eV_A2"], places=4)
+        self.assertAlmostEqual(law["hessian_k_eV_per_A2"]["SiC_3D"], self.s["hessian_SiC3_SiC_3D"], places=4)
+        self.assertAlmostEqual(law["hessian_k_eV_per_A2"]["CC_3D"], self.s["hessian_SiC3_CC_3D"], places=4)
+
+    def test_literature_mace_columns_match_results(self) -> None:
+        rows = self.data["literature"]["rows"] + list(self.report["interaction_law"]["literature"].values())
+        for row in rows:
+            key = next((k for p, k in self.lit_map.items() if row["quantity"].startswith(p)), None)
+            if key is None or self.s.get(key) is None:
+                continue
+            with self.subTest(quantity=row["quantity"]):
+                self.assertAlmostEqual(row["mace"], self.s[key], places=4)
+                self.assertAlmostEqual(row["mace_dev_pct"], (self.s[key] - row["reference"]) / row["reference"] * 100, places=3)
+
+    def test_results_record_model_and_protocol(self) -> None:
+        env = self.doc["environment"]
+        self.assertEqual(env["dtype"], "float64")
+        self.assertEqual(env["model_sha256"], "01bfe22100139f424713cf921144e5509cbe353d67aa9fa1be9c6e1e0ed35845")
+        self.assertEqual(self.report["mace_reproduction"]["model_sha256"], env["model_sha256"])
+        for step, res in self.doc["results"].items():
+            with self.subTest(step=step):
+                self.assertNotIn("error", res)
+
+
+def _has_mace() -> bool:
+    try:
+        import mace.calculators  # noqa: F401
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
+@unittest.skipUnless(_has_mace(), "mace-torch not importable")
+class MaceReferenceRecomputeTests(unittest.TestCase):
+    def test_pristine_lattice_recomputes_within_tolerance(self) -> None:
+        from graphene_lab import mace_reference as mr
+
+        calc = mr._calculator()
+        res = mr.step_pristine(calc, {})
+        ref = json.loads((PYTHON_DIR / "mace_reference" / "results.json").read_text(encoding="utf-8"))["summary"]
+        self.assertAlmostEqual(res["CC_bulk_A"], ref["CC_bulk_A"], delta=mr.TOLERANCES["length_A"])
+        self.assertAlmostEqual(res["lattice_a_A"], ref["lattice_a_A"], delta=mr.TOLERANCES["length_A"])
+
+
 class PythonRepoTests(unittest.TestCase):
     def test_bond_order_and_morse_physics(self) -> None:
         bo = compute_bond_order_scans()
@@ -70,7 +134,8 @@ class PythonRepoTests(unittest.TestCase):
 
     def test_reference_data_and_comparison_can_fail(self) -> None:
         ref = load_reference_data()
-        self.assertAlmostEqual(ref["mace"]["SiC"]["r0"], 1.804, places=3)
+        repro = json.loads((PYTHON_DIR / "mace_reference" / "results.json").read_text(encoding="utf-8"))["summary"]
+        self.assertAlmostEqual(ref["mace"]["SiC"]["r0"], repro["morse_SiC_r0_A"], places=4)
         self.assertEqual(ref["dft"]["sic3_r0"], 1.762)
         self.assertEqual(len(ref["validation"]), 22)
 

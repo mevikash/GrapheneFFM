@@ -25,7 +25,7 @@ export const TOLERANCES = {
   scaleRelative: 0.005,
   /** 3D Si–C r0 vs DFT. MACE itself is +0.042 Å, so this is "as close as MACE or closer". */
   bondLengthA: 0.05,
-  /** k_SiC / k_CC vs MACE Morse 0.53. Covers MACE Hessian 0.58 and Tersoff 0.53. */
+  /** k_SiC / k_CC vs MACE Morse (≈0.54). Covers the MACE Hessian ratio (≈0.56–0.58) and Tersoff 0.53. */
   stiffnessRatio: 0.1,
   /** Assumed Si buckling vs MACE vertical Si–C component. */
   bucklingA: 0.1,

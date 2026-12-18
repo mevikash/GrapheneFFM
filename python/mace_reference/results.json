@@ -1,0 +1,548 @@
+{
+ "generated_utc": "2026-12-18T05:15:56Z",
+ "command": "python -m graphene_lab.mace_reference run --out mace_reference --device cuda",
+ "environment": {
+  "model": "medium",
+  "model_url": "https://github.com/ACEsuit/mace-mp/releases/download/mace_mp_0/2023-12-03-mace-128-L1_epoch-199.model",
+  "model_file": "20231203mace128L1_epoch199model",
+  "model_sha256": "01bfe22100139f424713cf921144e5509cbe353d67aa9fa1be9c6e1e0ed35845",
+  "dtype": "float64",
+  "device": "cuda",
+  "threads": 3,
+  "python": "3.12.13",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "versions": {
+   "torch": "2.9.0+cu129",
+   "mace-torch": "0.3.17",
+   "e3nn": "0.4.4",
+   "ase": "3.30.0",
+   "numpy": "2.5.5",
+   "scipy": "1.18.1"
+  }
+ },
+ "protocol": {
+  "MODEL": "medium",
+  "MODEL_URL": "https://github.com/ACEsuit/mace-mp/releases/download/mace_mp_0/2023-12-03-mace-128-L1_epoch-199.model",
+  "DTYPE": "float64",
+  "DEVICE": "cuda",
+  "VACUUM_A": 20.0,
+  "FMAX": 0.001,
+  "MAX_STEPS": 3000,
+  "LATTICE_XTOL": 1e-06,
+  "SUPERCELL_SIC3": 8,
+  "SUPERCELL_SIC4": 8,
+  "SI_SEEDS_A": [
+   0.5,
+   1.0,
+   1.5
+  ],
+  "SIC4_SEEDS_A": [
+   0.0,
+   0.2,
+   0.4
+  ],
+  "SCAN_OFFSETS_A": [
+   -0.15,
+   -0.1,
+   -0.05,
+   0.0,
+   0.05,
+   0.1,
+   0.15,
+   0.2,
+   0.25,
+   0.3
+  ],
+  "STRAINS": [
+   -0.005,
+   -0.0025,
+   0.0,
+   0.0025,
+   0.005
+  ],
+  "FAR_PLANE_A": 4.0,
+  "CC_BOND_MAX_A": 1.7,
+  "NORM_CC_A": 1.42,
+  "RIBBON_REPEATS": 6,
+  "PHONON_GRID": 6,
+  "BASIN_TOL": {
+   "length_A": 0.001,
+   "energy_eV": 0.0001
+  },
+  "TOLERANCES": {
+   "length_A": 0.001,
+   "angle_deg": 0.1,
+   "energy_eV": 0.001,
+   "stiffness_rel": 0.005,
+   "modulus_rel": 0.005,
+   "ratio_abs": 0.005,
+   "phonon_meV": 0.5,
+   "dimensionless_abs": 0.002
+  },
+  "HESSIAN_KIND": "relaxed"
+ },
+ "results": {
+  "pristine": {
+   "lattice_a_A": 2.470740106659031,
+   "CC_bulk_A": 1.4264824656771964,
+   "energy_per_atom_eV": -9.188186695398038,
+   "method": "1D bounded minimisation of the 2-atom primitive-cell energy over a (C3v symmetry fixes the basis)"
+  },
+  "sic3": {
+   "supercell": "8x8 (128 atoms), cell fixed at the pristine lattice",
+   "SiC_3D_A": 1.8043403653800114,
+   "SiC_proj_A": 1.5905160573644388,
+   "SiC_proj_norm_A": 1.583288162175415,
+   "si_height_A": 1.6809584840586105,
+   "dz_nbrs_A": 0.8519993106837317,
+   "energy_eV": -1169.0672984622126,
+   "cluster13": {
+    "xyz": [
+     [
+      -2.516,
+      0.015,
+      -1.141
+     ],
+     [
+      -2.481,
+      -1.432,
+      -1.193
+     ],
+     [
+      -1.377,
+      0.795,
+      -0.852
+     ],
+     [
+      -1.271,
+      2.171,
+      -1.141
+     ],
+     [
+      -1.245,
+      -2.186,
+      -1.141
+     ],
+     [
+      0.0,
+      -1.591,
+      -0.852
+     ],
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      2.864,
+      -1.193
+     ],
+     [
+      1.245,
+      -2.186,
+      -1.141
+     ],
+     [
+      1.271,
+      2.171,
+      -1.141
+     ],
+     [
+      1.377,
+      0.795,
+      -0.852
+     ],
+     [
+      2.481,
+      -1.432,
+      -1.193
+     ],
+     [
+      2.516,
+      0.015,
+      -1.141
+     ]
+    ],
+    "si": 6,
+    "nbrs": [
+     2,
+     5,
+     10
+    ]
+   },
+   "basins": [
+    {
+     "seed_A": 0.5,
+     "converged": true,
+     "steps": 114,
+     "energy_eV": -1169.0672978202474,
+     "SiC_3D_A": 1.8043776031507672,
+     "SiC_proj_A": 1.5904866756002447,
+     "si_height_A": 1.6809725599935597,
+     "dz_nbrs_A": 0.8521330116186027
+    },
+    {
+     "seed_A": 1.0,
+     "converged": true,
+     "steps": 112,
+     "energy_eV": -1169.0672984264083,
+     "SiC_3D_A": 1.8043687631803085,
+     "SiC_proj_A": 1.5905073013688538,
+     "si_height_A": 1.6810491518014476,
+     "dz_nbrs_A": 0.8520757934791968
+    },
+    {
+     "seed_A": 1.5,
+     "converged": true,
+     "steps": 111,
+     "energy_eV": -1169.0672984622126,
+     "SiC_3D_A": 1.8043403653800114,
+     "SiC_proj_A": 1.5905160573644388,
+     "si_height_A": 1.6809584840586105,
+     "dz_nbrs_A": 0.8519993106837317
+    }
+   ],
+   "basin_robust": true
+  },
+  "scans": {
+   "protocol": "FixBondLength on the pair, all other atoms relaxed (BFGS), grid r_eq + offsets; E relative to r_eq",
+   "CC": {
+    "structure": "pristine",
+    "scan": [
+     {
+      "offset_A": -0.15,
+      "r_A": 1.2764824656771965,
+      "E_abs_eV": -1175.6323025340655,
+      "converged": true,
+      "E_eV": 0.4555944768833342
+     },
+     {
+      "offset_A": -0.1,
+      "r_A": 1.3264824656771963,
+      "E_abs_eV": -1175.9111892452715,
+      "converged": true,
+      "E_eV": 0.17670776567729263
+     },
+     {
+      "offset_A": -0.05,
+      "r_A": 1.3764824656771963,
+      "E_abs_eV": -1176.0479448041842,
+      "converged": true,
+      "E_eV": 0.03995220676461031
+     },
+     {
+      "offset_A": 0.0,
+      "r_A": 1.4264824656771964,
+      "E_abs_eV": -1176.0878970109488,
+      "converged": true,
+      "E_eV": 0.0
+     },
+     {
+      "offset_A": 0.05,
+      "r_A": 1.4764824656771964,
+      "E_abs_eV": -1176.0519458795504,
+      "converged": true,
+      "E_eV": 0.03595113139840578
+     },
+     {
+      "offset_A": 0.1,
+      "r_A": 1.5264824656771965,
+      "E_abs_eV": -1175.9471795974398,
+      "converged": true,
+      "E_eV": 0.14071741350903721
+     },
+     {
+      "offset_A": 0.15,
+      "r_A": 1.5764824656771963,
+      "E_abs_eV": -1175.786482154387,
+      "converged": true,
+      "E_eV": 0.30141485656190525
+     },
+     {
+      "offset_A": 0.2,
+      "r_A": 1.6264824656771963,
+      "E_abs_eV": -1175.5816363704434,
+      "converged": true,
+      "E_eV": 0.5062606405053884
+     },
+     {
+      "offset_A": 0.25,
+      "r_A": 1.6764824656771964,
+      "E_abs_eV": -1175.3371899844253,
+      "converged": true,
+      "E_eV": 0.7507070265235143
+     },
+     {
+      "offset_A": 0.3,
+      "r_A": 1.7264824656771964,
+      "E_abs_eV": -1175.0505566358834,
+      "converged": true,
+      "E_eV": 1.0373403750654688
+     }
+    ],
+    "morse": {
+     "r0_A": 1.4280844658031153,
+     "a_per_A": 1.1741655148814087,
+     "De_eV": 11.811982611589997,
+     "k_eV_A2": 32.56952589572616,
+     "rms_resid_eV": 0.005731681549619811
+    }
+   },
+   "SiC": {
+    "structure": "SiC3",
+    "scan": [
+     {
+      "offset_A": -0.15,
+      "r_A": 1.6543403653800106,
+      "E_abs_eV": -1168.8181038187377,
+      "converged": true,
+      "E_eV": 0.24919464347499343
+     },
+     {
+      "offset_A": -0.1,
+      "r_A": 1.7043403653800104,
+      "E_abs_eV": -1168.9647359796754,
+      "converged": true,
+      "E_eV": 0.10256248253722333
+     },
+     {
+      "offset_A": -0.05,
+      "r_A": 1.7543403653800105,
+      "E_abs_eV": -1169.0439877602862,
+      "converged": true,
+      "E_eV": 0.02331070192644802
+     },
+     {
+      "offset_A": 0.0,
+      "r_A": 1.8043403653800105,
+      "E_abs_eV": -1169.0672984622126,
+      "converged": true,
+      "E_eV": 0.0
+     },
+     {
+      "offset_A": 0.05,
+      "r_A": 1.8543403653800106,
+      "E_abs_eV": -1169.0460994408431,
+      "converged": true,
+      "E_eV": 0.021199021369511684
+     },
+     {
+      "offset_A": 0.1,
+      "r_A": 1.9043403653800106,
+      "E_abs_eV": -1168.9890622027638,
+      "converged": true,
+      "E_eV": 0.0782362594488859
+     },
+     {
+      "offset_A": 0.15,
+      "r_A": 1.9543403653800104,
+      "E_abs_eV": -1168.9086724461483,
+      "converged": true,
+      "E_eV": 0.1586260160643178
+     },
+     {
+      "offset_A": 0.2,
+      "r_A": 2.0043403653800107,
+      "E_abs_eV": -1168.808436564706,
+      "converged": true,
+      "E_eV": 0.25886189750667654
+     },
+     {
+      "offset_A": 0.25,
+      "r_A": 2.0543403653800105,
+      "E_abs_eV": -1168.6902741925667,
+      "converged": true,
+      "E_eV": 0.3770242696459718
+     },
+     {
+      "offset_A": 0.3,
+      "r_A": 2.1043403653800103,
+      "E_abs_eV": -1168.5561921622852,
+      "converged": true,
+      "E_eV": 0.5111062999274054
+     }
+    ],
+    "morse": {
+     "r0_A": 1.8043406079231525,
+     "a_per_A": 1.5202339944423304,
+     "De_eV": 3.7956092950478784,
+     "k_eV_A2": 17.544151807202475,
+     "rms_resid_eV": 0.0015234989104881255
+    }
+   }
+  },
+  "hessian": {
+   "definition": "relaxed = 1/(b^T H^+ b), all other atoms relax (translations removed); unrelaxed = b^T H b / 4, only the pair moves. H from MACE autograd. SiC3 CC_3D = mean over all C-C bonds whose midpoint is > 4.0 A (in plane) from Si; CC_first_shell = mean over C-C bonds touching a Si neighbour.",
+   "pristine": {
+    "CC_3D": {
+     "relaxed": 29.265524568886722,
+     "unrelaxed": 32.41110293462644,
+     "min_eig": 0.0505927668576721
+    }
+   },
+   "SiC3": {
+    "CC_3D": {
+     "relaxed": 29.187389119600628,
+     "unrelaxed": 32.417896896522414,
+     "n_bonds": 162
+    },
+    "CC_first_shell": {
+     "relaxed": 30.38500163788517,
+     "unrelaxed": 33.28493480153091,
+     "n_bonds": 6
+    },
+    "SiC_3D": {
+     "relaxed": 16.985181944149076,
+     "unrelaxed": 21.712851914307848
+    },
+    "SiC_proj": {
+     "relaxed": 5.46548403751746,
+     "unrelaxed": 19.292894250774662
+    }
+   }
+  },
+  "elastic": {
+   "cell": "orthorhombic 4-atom cell 2.4707 x 4.2794 A, strain along the zigzag direction, transverse strain and atoms relaxed",
+   "youngs_2d_N_m": 266.88049493751805,
+   "poisson": 0.3466972081479957,
+   "rows": [
+    {
+     "strain_x": -0.005,
+     "strain_y": 0.0017438644783790511,
+     "E_eV": -36.75053670209622
+    },
+    {
+     "strain_x": -0.0025,
+     "strain_y": 0.0008691963682797433,
+     "E_eV": -36.75219538919826
+    },
+    {
+     "strain_x": 0.0,
+     "strain_y": 1.9444123935790666e-09,
+     "E_eV": -36.75274678159215
+    },
+    {
+     "strain_x": 0.0025,
+     "strain_y": -0.0008640274346685248,
+     "E_eV": -36.75219751986634
+    },
+    {
+     "strain_x": 0.005,
+     "strain_y": -0.0017232387219967614,
+     "E_eV": -36.750553797950396
+    }
+   ]
+  },
+  "phonon": {
+   "gamma_modes_meV": [
+    -1.4644359030782722e-06,
+    6.69133876385503e-07,
+    1.165704257369555e-06,
+    82.56524098132107,
+    154.52270621150564,
+    154.52270621150566
+   ],
+   "highest_gamma_meV": 154.52270621150566,
+   "highest_on_grid_meV": 173.35846410854666,
+   "grid": "6x6 q-grid (includes Gamma, M, K)",
+   "method": "MACE autograd Hessian (checked against central finite differences to 0.1 meV). Gamma = 2-atom primitive cell; grid = Gamma-folded modes of the supercell. MACE's highest mode lies near K, not at Gamma; the G peak is the Gamma LO/TO mode."
+  },
+  "sic4": {
+   "supercell": "8x8 divacancy + Si (127 atoms)",
+   "SiC_A": 1.901355555439126,
+   "ground_state_seed_A": 0.0,
+   "corrugation_A": 0.0017876679656558814,
+   "E_corrugated_minus_flat_eV": 2.0432175688256393e-05,
+   "runs": [
+    {
+     "seed_A": 0.0,
+     "converged": true,
+     "steps": 23,
+     "energy_eV": -1159.2391891283264,
+     "SiC_A": 1.901355555439126,
+     "corrugation_A": 0.0
+    },
+    {
+     "seed_A": 0.2,
+     "converged": true,
+     "steps": 64,
+     "energy_eV": -1159.2391686961507,
+     "SiC_A": 1.9013173011361657,
+     "corrugation_A": 0.0017876679656558814
+    },
+    {
+     "seed_A": 0.4,
+     "converged": true,
+     "steps": 67,
+     "energy_eV": -1159.2391251031593,
+     "SiC_A": 1.9013831578039246,
+     "corrugation_A": 0.002953884598781098
+    }
+   ],
+   "basin_robust": false
+  },
+  "edges": {
+   "zigzag": {
+    "converged": true,
+    "steps": 33,
+    "energy_eV": -630.0586705099678,
+    "SiC_A": 1.8228544551264778,
+    "construction": "unpassivated zigzag ribbon (width 6, 6 repeats), outermost edge C -> Si, planar"
+   },
+   "armchair_pentagon": {
+    "converged": true,
+    "steps": 44,
+    "energy_eV": -1482.7514333464837,
+    "SiC_A": 1.836608452425485,
+    "CSiC_deg": 96.06542260028675,
+    "construction": "unpassivated armchair ribbon (width 7, 6 repeats), one edge C-C dimer replaced by Si -> 5-ring"
+   }
+  }
+ },
+ "timing_s": {
+  "pristine": 1.7,
+  "sic3": 61.1,
+  "scans": 135.2,
+  "hessian": 181.3,
+  "elastic": 4.5,
+  "phonon": 32.4,
+  "sic4": 30.1,
+  "edges": 14.8
+ },
+ "summary": {
+  "lattice_a_A": 2.470740106659031,
+  "CC_bulk_A": 1.4264824656771964,
+  "youngs_2d_N_m": 266.88049493751805,
+  "poisson": 0.3466972081479957,
+  "phonon_gamma_max_meV": 154.52270621150566,
+  "phonon_grid_max_meV": 173.35846410854666,
+  "SiC3_SiC_3D_A": 1.8043403653800114,
+  "SiC3_SiC_proj_A": 1.5905160573644388,
+  "SiC3_SiC_proj_norm_A": 1.583288162175415,
+  "SiC3_si_height_A": 1.6809584840586105,
+  "SiC3_dz_nbrs_A": 0.8519993106837317,
+  "morse_CC_r0_A": 1.4280844658031153,
+  "morse_CC_a_per_A": 1.1741655148814087,
+  "morse_CC_De_eV": 11.811982611589997,
+  "morse_CC_k_eV_A2": 32.56952589572616,
+  "morse_SiC_r0_A": 1.8043406079231525,
+  "morse_SiC_a_per_A": 1.5202339944423304,
+  "morse_SiC_De_eV": 3.7956092950478784,
+  "morse_SiC_k_eV_A2": 17.544151807202475,
+  "hessian_pristine_CC_3D": 29.265524568886722,
+  "hessian_SiC3_CC_3D": 29.187389119600628,
+  "hessian_SiC3_CC_first_shell": 30.38500163788517,
+  "hessian_SiC3_SiC_3D": 16.985181944149076,
+  "hessian_SiC3_SiC_proj": 5.46548403751746,
+  "SiC4_SiC_A": 1.901355555439126,
+  "SiC4_corrugation_A": 0.0017876679656558814,
+  "SiC4_dE_corr_flat_eV": 2.0432175688256393e-05,
+  "edge_zigzag_SiC_A": 1.8228544551264778,
+  "edge_pentagon_SiC_A": 1.836608452425485,
+  "edge_pentagon_CSiC_deg": 96.06542260028675,
+  "ratio_morse_SiC_CC": 0.5386677062285593,
+  "ratio_hessian_SiC_CC": 0.5819356392087421
+ }
+}
