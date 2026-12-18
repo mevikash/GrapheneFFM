@@ -117,6 +117,29 @@ ssh -N -L 8765:localhost:8765 user@gpu-host
 bun run dev   # server.ts proxies /api/agent/* to PYTHON_AGENT_URL (default http://127.0.0.1:8765)
 ```
 
+### Running MACE locally (NVIDIA GPU or CPU)
+
+No code changes are needed: the server picks `cuda` + `float32` when `torch.cuda.is_available()`, otherwise
+`cpu` + `float64` (override with `MACE_DTYPE`). CUDA requires an NVIDIA GPU (`nvidia-smi` must work);
+Intel/AMD integrated graphics fall back to CPU.
+
+```powershell
+cd python
+python -m venv .venv; .venv\Scripts\Activate.ps1      # Python 3.11/3.12 if 3.13 wheels are missing
+# NVIDIA GPU: pick the cuXXX index matching the CUDA version shown by nvidia-smi
+pip install torch --index-url https://download.pytorch.org/whl/cu124
+# CPU only:
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install numpy ase mace-torch
+python -c "import torch; print(torch.cuda.is_available())"
+$env:GRAPHENE_SIM_BACKEND="mace"   # fail loudly instead of silently falling back to the surrogate
+python -m graphene_lab.agent.server --host 127.0.0.1 --port 8765
+```
+
+`GET http://127.0.0.1:8765/api/agent/health` should report `backend: mace` and the device. MACE-MP-0 weights
+download to `~/.cache/mace` on first use. On CPU, relaxing a 100–300 atom ROI takes seconds to tens of seconds;
+short MD is slower, so keep the ROI budget small for demos.
+
 Reports are stored in `python/runs/<run_id>/report.{json,html}` (override with `AGENT_RUNS_DIR`) and are
 downloadable from the Defect Agent tab. For an offline UI demo without an LLM key, start the agent server with
 `AGENT_ALLOW_SCRIPTED=1` and pick "Scripted demo" as the provider.
