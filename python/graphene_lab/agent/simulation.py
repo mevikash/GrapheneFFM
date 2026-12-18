@@ -201,7 +201,8 @@ def _mace_calc(model: str, device: str, dtype: str):
 def _make_calc(backend: str, model: str):
     if backend == "mace":
         st = mace_status()
-        dtype = os.environ.get("MACE_DTYPE", "float64" if st["device"] == "cpu" else "float32")
+        # float64 everywhere by default: float32 on CUDA is not run-to-run reproducible (MACE_DTYPE=float32 opts in for speed)
+        dtype = os.environ.get("MACE_DTYPE", "float64")
         return _mace_calc(model, st["device"], dtype), f"MACE-MP-0 ({model}, {st['device']}, {dtype})"
     return MorseSurrogateCalculator(), SURROGATE_MODEL_NAME
 
@@ -518,6 +519,19 @@ def run_md(
     return {"model_label": model_label, "outputs": outputs, "arrays": arrays}
 
 
+@lru_cache(maxsize=1)
+def _package_versions() -> Dict[str, str]:
+    from importlib.metadata import PackageNotFoundError, version
+
+    out = {}
+    for pkg in ("torch", "mace-torch", "e3nn", "ase", "numpy"):
+        try:
+            out[pkg] = version(pkg)
+        except PackageNotFoundError:
+            out[pkg] = "missing"
+    return out
+
+
 def describe_backend(backend: str) -> Dict[str, Any]:
     st = mace_status()
     if backend == "mace":
@@ -526,6 +540,8 @@ def describe_backend(backend: str) -> Dict[str, Any]:
             "description": "MACE-MP-0 universal machine-learned interatomic potential (Batatia et al.), evaluated through ASE.",
             "device": st["device"],
             "gpu": st.get("gpu"),
+            "dtype": os.environ.get("MACE_DTYPE", "float64"),
+            "versions": _package_versions(),
         }
     return {"backend": "surrogate", "description": surrogate_description(), "fallback_reason": st["error"] or "forced by GRAPHENE_SIM_BACKEND"}
 

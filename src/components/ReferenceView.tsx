@@ -229,8 +229,10 @@ export function ReferenceView({ analysis }: ReferenceViewProps) {
               Reference-run validation table
             </h2>
             <p className="mt-0.5 max-w-[80ch] text-[12px] text-slate-600">
-              Each row is a prediction or an independent measurement, with its failures kept in. Values and verdicts
-              are reproduced from the reference runs; source CSVs are named per row.
+              Each row is a prediction or an independent measurement, with its failures kept in. Rows citing
+              python/mace_reference/results.json were recomputed from scratch with MACE-MP-0 (reproduce with
+              python -m graphene_lab.mace_reference run); the other rows come from the original reference runs, whose
+              source CSVs are named per row.
             </p>
           </div>
           <span className="font-mono text-xs font-semibold text-slate-800 tabular-nums">

@@ -17,6 +17,7 @@ dependencies = [
 mlip = [
   "ase>=3.23.0",
   "mace-torch>=0.3.6",
+  "torch>=2.5,<2.10",  # e3nn 0.4.4 (pinned by mace-torch) needs torch.jit.script, gone in torch 2.16
   "mcp>=1.2.0",
 ]
 llm = [

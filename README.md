@@ -58,7 +58,8 @@ Other commands:
 
 ```bash
 bun run lint                                # type-check
-npx tsx --test src/physics/physics.test.ts  # tests
+bun test ./src/physics/physics.test.ts      # tests (or: npx tsx --test src/physics/physics.test.ts)
+python python/tests/test_python_repo.py     # Python tests (MACE tests are skipped without mace-torch)
 python python/tests/test_agent_workflow.py  # agent workflow: ledger integrity, HTTP API, saved runs, resume
 bun run build                               # static build into dist/
 ```
@@ -66,6 +67,23 @@ bun run build                               # static build into dist/
 ## Python package
 
 `python/` holds a matching Python version of the analysis, a command-line tool and an MCP server that can run real MACE-MP-0. See [python/README.md](python/README.md).
+
+## Reproducing the MACE-MP-0 validation values
+
+Every MACE-MP-0 value used as validation can be recomputed from scratch and checked against the committed results:
+
+```bash
+cd python
+pip install torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-mace-repro.txt
+python -m graphene_lab.mace_reference run --out my_run      # float64; ~50 min CPU, or --device cuda (~8 min)
+python -m graphene_lab.mace_reference compare my_run/results.json
+```
+
+Results, protocol and model checksum: [python/mace_reference/results.json](python/mace_reference/results.json).
+Comparison with the earlier values and caveats (phonon label, Si height, Si‑C₄, edges):
+[python/mace_reference/diff_vs_previous.md](python/mace_reference/diff_vs_previous.md) and
+[python/README.md](python/README.md#reproducing-the-mace-validation-values).
 
 ## Status
 

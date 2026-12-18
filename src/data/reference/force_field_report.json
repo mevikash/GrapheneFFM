@@ -8,21 +8,21 @@
     "stiffness": "eV/Å²"
   },
   "interaction_law": {
-    "model": "MACE-MP-0 (medium), constrained bond scans, Morse fit",
+    "model": "MACE-MP-0 (medium, float64), constrained bond scans, Morse fit; recomputed by graphene_lab.mace_reference",
     "form": "U(r) = De (1 - exp(-a (r - r0)))^2; F = -dU/dr; k = 2 a^2 De",
     "mace": {
       "CC": {
-        "r0": 1.42765,
-        "a": 1.21865,
-        "De": 11.12173,
-        "k": 33.0341,
+        "r0": 1.42808,
+        "a": 1.17417,
+        "De": 11.81198,
+        "k": 32.5695,
         "structure": "pristine"
       },
       "SiC": {
-        "r0": 1.80431,
-        "a": 1.51478,
-        "De": 3.81863,
-        "k": 17.5242,
+        "r0": 1.80434,
+        "a": 1.52023,
+        "De": 3.79561,
+        "k": 17.5442,
         "structure": "SiC3"
       }
     },
@@ -43,14 +43,18 @@
       }
     },
     "hessian_k_eV_per_A2": {
-      "SiC_3D": 16.9972,
-      "CC_3D": 29.2055,
-      "SiC_projected": 5.455
+      "SiC_3D": 16.9852,
+      "CC_3D": 29.1874,
+      "SiC_projected": 5.4655
     },
     "caveats": [
       "Absolute stiffness runs about 21% soft (graphene modulus 267 vs 342 ± 50 N/m).",
       "De is a short-scan fit parameter, not a dissociation energy.",
-      "Center scatter in the STEM frames is measurement error plus fixed disorder, so it does not give stiffness via equipartition."
+      "Center scatter in the STEM frames is measurement error plus fixed disorder, so it does not give stiffness via equipartition.",
+      "Recomputed (graphene_lab.mace_reference): the MACE bond law, Hessian stiffness, relaxed structures and literature MACE columns were recomputed from scratch (python -m graphene_lab.mace_reference run, then compare; see python/README.md). The step6 'MACE + measured noise' statistics and all Tersoff values come from the original reference runs and were not recomputed.",
+      "Recomputed (graphene_lab.mace_reference): the G-peak row uses MACE's Gamma-LO mode, 154.5 meV; MACE's highest phonon anywhere in the Brillouin zone is 173.4 meV (near K), which the earlier export reported as Gamma-LO.",
+      "Recomputed (graphene_lab.mace_reference): the Si height above the lattice plane (1.681 Å, 8x8 cell) depends on supercell size (about 1.57 Å at 6x6 to 1.84 Å at 12x12) because the sheet domes around the Si; the Si–C bond lengths do not.",
+      "Recomputed (graphene_lab.mace_reference): Si‑C₄ relaxes back to flat from every corrugated start, so MACE does not reproduce the DFT corrugation."
     ],
     "literature": {
       "graphene C–C bond (Å)": {
@@ -59,7 +63,7 @@
         "reference_type": "DFT (PBE)",
         "source": "Susi group, pssb 2017, arXiv:1704.08019",
         "mace": 1.4265,
-        "mace_dev_pct": 0.1758,
+        "mace_dev_pct": 0.1743,
         "tersoff": 1.4606,
         "tersoff_dev_pct": 2.5727
       },
@@ -68,8 +72,8 @@
         "reference": 1.75,
         "reference_type": "DFT",
         "source": "Q. Chen DPhil thesis, Oxford 2017, doi:10.5287/ora-pmy9eno70",
-        "mace": 1.8042,
-        "mace_dev_pct": 3.0953,
+        "mace": 1.8043,
+        "mace_dev_pct": 3.1052,
         "tersoff": 1.76,
         "tersoff_dev_pct": 0.5708
       },
@@ -78,8 +82,8 @@
         "reference": 1.676,
         "reference_type": "DFT (PBE)",
         "source": "Susi group, pssb 2017, arXiv:1704.08019",
-        "mace": 1.7149,
-        "mace_dev_pct": 2.3211,
+        "mace": 1.681,
+        "mace_dev_pct": 0.2959,
         "tersoff": 1.6508,
         "tersoff_dev_pct": -1.5011
       },
@@ -88,8 +92,8 @@
         "reference": 1.53,
         "reference_type": "image simulation of DFT model",
         "source": "Q. Chen DPhil thesis, Oxford 2017",
-        "mace": 1.5902,
-        "mace_dev_pct": 3.9322,
+        "mace": 1.5905,
+        "mace_dev_pct": 3.9553,
         "tersoff": 1.5921,
         "tersoff_dev_pct": 4.0612
       },
@@ -98,8 +102,8 @@
         "reference": 1.9,
         "reference_type": "DFT (circumpyrene / periodic, 1.90–1.91)",
         "source": "Lischka, Susi et al., JCP 147, 194702 (2017), arXiv:1711.07250",
-        "mace": 1.9017,
-        "mace_dev_pct": 0.0871,
+        "mace": 1.9014,
+        "mace_dev_pct": 0.0713,
         "tersoff": 1.9556,
         "tersoff_dev_pct": 2.9285
       },
@@ -108,8 +112,8 @@
         "reference": 0.2,
         "reference_type": "DFT (±0.2, alternating)",
         "source": "Lischka, Susi et al., JCP 147, 194702 (2017)",
-        "mace": 0.023,
-        "mace_dev_pct": -88.5162,
+        "mace": 0.0018,
+        "mace_dev_pct": -99.1062,
         "tersoff": 0.2223,
         "tersoff_dev_pct": 11.1317
       },
@@ -118,8 +122,8 @@
         "reference": -0.22,
         "reference_type": "DFT (PBE, 10×8 supercell)",
         "source": "Lischka, Susi et al., JCP 147, 194702 (2017)",
-        "mace": 0.0004,
-        "mace_dev_pct": -100.1971,
+        "mace": 0.0,
+        "mace_dev_pct": -100.0093,
         "tersoff": -0.0002,
         "tersoff_dev_pct": -99.9308
       },
@@ -128,8 +132,8 @@
         "reference": 1.94,
         "reference_type": "experiment, TEM 800 °C (± 0.10); DFT 1.93",
         "source": "Chen et al., ACS Nano 10, 142 (2016) / Q. Chen thesis",
-        "mace": 1.8468,
-        "mace_dev_pct": -4.8055,
+        "mace": 1.8366,
+        "mace_dev_pct": -5.3295,
         "tersoff": 1.9153,
         "tersoff_dev_pct": -1.2756
       },
@@ -138,8 +142,8 @@
         "reference": 93.0,
         "reference_type": "experiment, TEM (± 4); DFT 92",
         "source": "Chen et al., ACS Nano 10, 142 (2016) / Q. Chen thesis",
-        "mace": 97.9254,
-        "mace_dev_pct": 5.2962,
+        "mace": 96.0654,
+        "mace_dev_pct": 3.2962,
         "tersoff": 86.6503,
         "tersoff_dev_pct": -6.8276
       },
@@ -148,8 +152,8 @@
         "reference": 1.87,
         "reference_type": "DFT, substitutional Si on zigzag edge, planar",
         "source": "Sci. Rep. (2022), doi:10.1038/s41598-022-16902-z, compared with Chen et al.",
-        "mace": 1.8225,
-        "mace_dev_pct": -2.5375,
+        "mace": 1.8229,
+        "mace_dev_pct": -2.5212,
         "tersoff": 1.7699,
         "tersoff_dev_pct": -5.3519
       },
@@ -198,34 +202,34 @@
       "value": "1.804 Å (+2.4%)",
       "cls": "ok",
       "verdict": "✓ (~3%)",
-      "source": "roleC_simulation/results/step4_morse.csv, step5_comparison.csv"
+      "source": "python/mace_reference/results.json"
     },
     {
       "result": "Si–C / C–C stiffness ratio",
       "method": "Morse / Hessian",
       "reference": "Tersoff ratio about 0.54",
-      "value": "MACE 0.53 / 0.58",
+      "value": "MACE 0.54 / 0.58",
       "cls": "ok",
       "verdict": "✓",
-      "source": "roleC_simulation/results/step4_stiffness.csv"
+      "source": "python/mace_reference/results.json"
     },
     {
       "result": "Projected Si–C, noise-free",
       "method": "MACE Si‑C₃ geometry",
       "reference": "DFT projected 1.557 Å",
-      "value": "1.590 Å (+2%)",
+      "value": "1.591 Å (+2.2%)",
       "cls": "ok",
       "verdict": "✓",
-      "source": "roleC_simulation/results/step3_projection.csv"
+      "source": "python/mace_reference/results.json"
     },
     {
       "result": "Graphene modulus",
       "method": "MACE cell strain",
       "reference": "342 ± 50 N/m",
-      "value": "267 N/m (−21%)",
+      "value": "267 N/m (−22.0%)",
       "cls": "no",
       "verdict": "✗ scale",
-      "source": "roleC_simulation/results/step5_comparison.csv"
+      "source": "python/mace_reference/results.json"
     },
     {
       "result": "Carbon noise, supplied centers",
@@ -467,6 +471,19 @@
         "doi": "10.1021/nn403517m",
         "use": "Related reading: measuring C–C bond-length variations near defects, the same quantity as the shell-strain test here."
       }
+    ]
+  },
+  "mace_reproduction": {
+    "results_file": "python/mace_reference/results.json",
+    "results_sha256": "ea6bdf27b2793102c596edb445de9a64afc96bf3560353399d32a3a13cef41ba",
+    "model_url": "https://github.com/ACEsuit/mace-mp/releases/download/mace_mp_0/2023-12-03-mace-128-L1_epoch-199.model",
+    "model_sha256": "01bfe22100139f424713cf921144e5509cbe353d67aa9fa1be9c6e1e0ed35845",
+    "generated_utc": "2026-12-18T05:15:56Z",
+    "not_recomputed": [
+      "All Tersoff columns (tersoff, tersoff_dev_pct, law rows with method=tersoff, structures.tersoff, structures.vff)",
+      "step6 'MACE + measured noise' statistics (step6M, labels, edges.bulk/pentagon mace, shells, hists)",
+      "STEM-derived quantities (calibration, noise, obs_inputs, dynamics, disp_hist, roleB)",
+      "Validation-table rows built on step6 statistics, roleA or roleB (the static MACE rows are rewritten from results.json)"
     ]
   }
 }

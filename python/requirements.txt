@@ -3,6 +3,8 @@ scipy>=1.11.0
 # Optional MLIP + MCP server dependencies (for full MACE-MP-0 ASE calculations)
 ase>=3.23.0
 mace-torch>=0.3.6
+# e3nn 0.4.4 (pinned by mace-torch) needs torch.jit.script, gone in torch 2.16; install the CUDA build first (see README)
+torch>=2.5,<2.10
 mcp>=1.2.0
 # Optional BYO-LLM SDKs (graphene_lab.llm_provider also uses stdlib urllib so zero SDK install is required)
 google-genai>=1.0.0

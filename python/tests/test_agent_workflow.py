@@ -273,6 +273,40 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(len(sess.ledger.records()), 1)
 
 
+def _has_mace() -> bool:
+    if not HAS_ASE:
+        return False
+    from graphene_lab.agent.simulation import mace_status
+
+    return bool(mace_status()["mace"])
+
+
+@unittest.skipUnless(_has_mace(), "mace-torch not importable")
+class MaceReproducibilityTests(unittest.TestCase):
+    def test_mace_md_is_reproducible(self) -> None:
+        """Same structure + seed + float64 must give identical ledger outputs (wall time aside)."""
+        from unittest import mock
+
+        with mock.patch.dict(os.environ, {"MACE_DTYPE": os.environ.get("MACE_DTYPE", "float64")}):
+            sess = AgentSession(_frame(0), APX, 0, max_rois=1, max_sims_per_roi=3, max_atoms=300, backend="mace")
+            si = int(next(i for i in range(sess.geo.n) if sess.geo.species[i] == 1 and sess.geo.edge_distance(i) > 12))
+            x, y = sess.geo.xy[si]
+            r = sess.execute("propose_roi", {"x_min_A": x - 3, "y_min_A": y - 3, "x_max_A": x + 3, "y_max_A": y + 3, "target_kind": "si_site", "priority": 1, "rationale": "reproducibility test roi"}, 1)
+            b = sess.execute("build_structure", {"roi_id": r["roi_id"], "buffer_width_A": 3.0, "z_seed_default_A": 0.8, "vacuum_A": 14, "core_xy_mode": "fixed", "buffer_mode": "z_only", "rationale": "reproducibility test build"}, 1)
+            md = {"structure_id": b["structure_id"], "model": "small", "temperature_K": 300, "steps": 60, "timestep_fs": 0.5, "sample_every": 2, "seed": 7, "rationale": "repeat with identical seed"}
+            first = sess.execute("run_mace_md", md, 2)
+            second = sess.execute("run_mace_md", md, 3)
+
+        self.assertIn("result_id", first, first)
+        self.assertIn("result_id", second, second)
+        recs = sess.ledger.records()
+        self.assertEqual(recs[0].backend, "mace")
+        a, c = (dict(rec.outputs) for rec in recs)
+        a.pop("wall_time_s"), c.pop("wall_time_s")
+        self.assertEqual(a, c)
+        self.assertEqual(recs[0].arrays, recs[1].arrays)
+
+
 @unittest.skipUnless(HAS_ASE, "ASE not installed")
 class HttpServerTests(unittest.TestCase):
     def test_sse_run_and_report_downloads(self) -> None:
