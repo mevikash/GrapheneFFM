@@ -25,19 +25,41 @@ GitHub Pages serves only static files. Everything that runs in the browser works
 
 The **LLM parameter tuning** needs the Node server (`server.ts`) and an API key. The **agentic MACE defect workflow** additionally needs the Python agent server (`python -m graphene_lab.agent.server`, ideally on a GPU with `mace-torch`); `server.ts` proxies `/api/agent/*` to `PYTHON_AGENT_URL`. Both only work when you run the app locally. See [python/README.md](python/README.md#agentic-mace-workflow).
 
+Agent runs in the **Defect Agent** tab:
+
+- keep running and keep updating when you switch tabs, and keep running on the server when you reload or close the page;
+- can be exported as a JSON trace at any point, including mid-run;
+- are saved on the agent server, where they can be loaded, followed live if still running, or **resumed** with their ROIs, structures and hash-chained simulation ledger restored and verified.
+
+Details: [saved runs, follow and resume](python/README.md#saved-runs-export-load-follow-and-resume).
+
 ## Run locally
 
 ```bash
 bun install          # or: npm install
 cp .env.example .env # add an LLM API key for the agent features (optional)
-bun run dev          # starts server.ts with the app on http://localhost:3000
+bun run dev          # starts server.ts with the app on http://localhost:3000 (or: bun server.ts)
 ```
+
+For the agent workflow, also start the Python agent server ([setup](python/README.md#running-mace-locally-nvidia-gpu-or-cpu)):
+
+```bash
+cd python && python -m graphene_lab.agent.server --host 127.0.0.1 --port 8765
+```
+
+The Node server listens on IPv4 and IPv6, so `http://localhost:3000` and `http://127.0.0.1:3000` both connect without delay. Neither server reloads its own code: restart `server.ts` after changing it, and restart the agent server after changing `python/graphene_lab/agent/`. Front-end changes reach the browser through hot reload.
+
+**Troubleshooting**
+
+- **A tab shows a red "failed to render" box.** Each view is wrapped in an error boundary, so one failing panel no longer blanks the whole page. The box shows the error. Use **Retry** after fixing the cause; the browser console has the stack trace.
+- **The Saved runs list shows bare run ids and Resume is disabled.** The agent server is running older code; restart it.
 
 Other commands:
 
 ```bash
 bun run lint                                # type-check
 npx tsx --test src/physics/physics.test.ts  # tests
+python python/tests/test_agent_workflow.py  # agent workflow: ledger integrity, HTTP API, saved runs, resume
 bun run build                               # static build into dist/
 ```
 

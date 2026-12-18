@@ -39,15 +39,15 @@ python/
 │       ├── perception.py           # Raw frame descriptors (no oddity labels): Si sites, carbon anomalies, voids, rings
 │       ├── structures.py           # Agent ROIs + exact structure builder; out-of-range params rejected
 │       ├── simulation.py           # ASE FIRE/BFGS + Langevin with MACE-MP-0 or labelled Morse surrogate
-│       ├── ledger.py               # Append-only hash-chained simulation ledger, cutoff derivation, claim checker
-│       ├── session.py              # Tool implementations, budget, trace, site reviews, report assembly
+│       ├── ledger.py               # Append-only hash-chained simulation ledger (+ verified restore), cutoff derivation, claim checker
+│       ├── session.py              # Tool implementations, budget, trace, site reviews, report assembly, resume (restore + briefing)
 │       ├── loop.py                 # Provider-agnostic tool-calling loop (Gemini, OpenAI-compatible, Anthropic, Ollama)
 │       ├── report.py               # Self-contained HTML report
 │       ├── demo_client.py          # Offline scripted client (AGENT_ALLOW_SCRIPTED=1) for UI demos
-│       └── server.py               # HTTP + SSE agent server (/api/agent/*)
+│       └── server.py               # HTTP + SSE agent server (/api/agent/*): runs, checkpoints, saved-run list/state, resume
 └── tests/
     ├── test_python_repo.py         # Stdlib + package verification suite
-    └── test_agent_workflow.py      # Agent perception, validation, ledger, claim check, e2e + HTTP tests
+    └── test_agent_workflow.py      # Agent perception, validation, ledger, claim check, e2e, HTTP, saved runs + resume
 ```
 
 ## Quick Start
@@ -143,3 +143,75 @@ short MD is slower, so keep the ROI budget small for demos.
 Reports are stored in `python/runs/<run_id>/report.{json,html}` (override with `AGENT_RUNS_DIR`) and are
 downloadable from the Defect Agent tab. For an offline UI demo without an LLM key, start the agent server with
 `AGENT_ALLOW_SCRIPTED=1` and pick "Scripted demo" as the provider.
+
+### Saved runs: export, load, follow and resume
+
+A run is checkpointed to `runs/<run_id>/report.{json,html}` after every simulation, finding and cutoff, and
+written in full when it ends, so even a run that dies with the server can be inspected (status `incomplete`).
+
+**Runs outlive the browser.** Switching app tabs, reloading or closing the page no longer stops a run: the
+server keeps simulating until the agent finishes, hits its turn or wall-clock limit (`AGENT_MAX_WALL_S`,
+default 5400 s), or you press **Stop**. Closing the tab therefore does **not** stop GPU work or LLM spend.
+Set `AGENT_CANCEL_ON_DISCONNECT=1` to restore the old behaviour (cancel when the stream drops).
+
+In the **Defect Agent** tab:
+
+| Action | What it does |
+|---|---|
+| **Export live trace (JSON)** | Downloads everything the browser has received so far (ROIs, structures, ledger, findings, cutoffs, turns, tool calls, provider/model/settings). Works mid-run; the server report needs the run to checkpoint or finish. |
+| **Saved runs → Load run** | Lists persisted and active runs (date, frame, status, ROIs, simulations, model). Loading shows the run on its frame, restores its ROI boxes and site reviews in the app, and enables the report downloads. |
+| **Follow it** | Shown when a run is still active on the server (e.g. after a page reload). The panel refreshes from the server every 5 s until the run ends; **Stop** still cancels it. |
+| **Resume agent** | Continues a loaded run that is not running (see below). |
+
+**Resuming a run.** The server rebuilds the saved run's state and verifies it before the agent acts:
+
+- ROIs are restored; every structure is rebuilt from its saved parameters and must reproduce its saved
+  `structure_hash`; the ledger is reloaded verbatim and its hash chain must verify. Any mismatch (edited report,
+  different frame atoms) is refused with HTTP 400 and nothing runs.
+- The resume is a **new run** with `resumed_from: <parent>`; the parent report is never modified. Restored ledger
+  records keep their ids and hashes, and new simulations continue the same chain (R010, R011, …).
+- The provider's original conversation is not stored, so the agent starts a **fresh LLM conversation** seeded with
+  a briefing: ROIs and status, structures, each ledger result's key outputs, findings, cutoffs, remaining budget
+  and its last notes. It is told not to repeat simulations already in the ledger and to cite existing result ids.
+- The ROI budget counts ROIs already simulated; the UI raises **Max ROIs** to at least that number. Raise it further
+  to let the agent simulate more.
+- Resume needs the run's own frame (the UI switches to it) and an agent server with this code; with an older
+  server the run list shows bare ids and Resume stays disabled.
+
+### Agent server HTTP API
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/agent/health` | Backend (MACE / surrogate), device, provider-key presence, active run ids |
+| `POST /api/agent/run-stream` | Start a run and stream server-sent events. Body: `frameAtoms`, `angstromPerPx`, `frameIdx`, `maxRois`, `maxSimsPerRoi`, `maxAtoms`, `objectiveNote`, `llm {provider, model, baseUrl}`; add `resumeFrom: <run_id>` to resume |
+| `POST /api/agent/runs/{id}/cancel` | Cancel an active run |
+| `GET /api/agent/runs` | Summaries of saved and active runs: `run_id`, `status`, `started_at`, `frame_idx`, `provider`, `model`, `backend`, `n_rois`, `n_findings`, `simulations_run`, `resumed_from` |
+| `GET /api/agent/runs/{id}/state` | Full report as JSON (a live snapshot for an active run) |
+| `GET /api/agent/runs/{id}/report.json` · `report.html` | Report downloads |
+
+Resume errors: `404` unknown run, `409` run still active, `400` failed verification, wrong frame or invalid
+request. Stream events: `run_started`, `status`, `turn`, `tool_call`, `roi`, `structure`, `sim_progress`,
+`ledger_record`, `rejection`, `finding`, `site_review`, `cutoff`, `complete`, `error`; a resume replays the
+restored state as `roi` / `structure` / `ledger_record` / `turn` / `tool_call` / `cutoff` / `finding` events
+right after `run_started`.
+
+### Agent server environment variables
+
+| Variable | Default | Effect |
+|---|---|---|
+| `GRAPHENE_SIM_BACKEND` | `auto` | `mace`, `surrogate`, or `auto` (MACE if it imports) |
+| `MACE_DTYPE` | `float64` on CPU, `float32` on CUDA | Overrides the precision used by MACE |
+| `MACE_WARMUP_MODEL` | `medium` | Model loaded at server start when the backend is MACE |
+| `AGENT_HOST` / `AGENT_PORT` | `127.0.0.1` / `8765` | Listen address (also `--host` / `--port`) |
+| `AGENT_RUNS_DIR` | `python/runs` | Where reports and checkpoints are written |
+| `AGENT_DEFAULT_MAX_ROIS` | `29` | ROI budget when the request omits `maxRois` |
+| `AGENT_MAX_WALL_S` | `5400` | Wall-clock limit per run (seconds) |
+| `AGENT_CANCEL_ON_DISCONNECT` | unset | `1` cancels a run when its browser stream disconnects |
+| `AGENT_ALLOW_SCRIPTED` | unset | `1` enables the offline "Scripted demo" provider |
+| `AGENT_HTTP_LOG` | unset | Any value turns on per-request logging |
+| `LLM_PROVIDER` / `LLM_MODEL` | `gemini` / provider default | Default provider and model offered to the UI |
+| `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `LLM_API_KEY` | – | LLM keys (kept on the agent server, never sent to the browser) |
+| `OPENAI_BASE_URL`, `OLLAMA_BASE_URL` | provider defaults | Endpoints for OpenAI-compatible and local models |
+
+After pulling changes to `graphene_lab/agent/`, restart the agent server: a running server keeps the old code
+(the UI still loads runs from an older server, but run summaries, live follow and resume need the new one).
