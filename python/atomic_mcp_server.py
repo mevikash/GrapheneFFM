@@ -285,6 +285,53 @@ def extract_defect_supercell(
     }
 
 
+def _relax_z_with_mace(rec: DefectPatchRecord, model_name: str, fmax: float, max_steps: int) -> Dict[str, Any]:
+    """Real MACE-MP-0 z-only relaxation. Reported numbers come only from the MACE geometry."""
+    patch = rec.payload
+    shift = float(patch["radiusA"]) + 2.0
+    pos = np.array([[a["xA"] + shift, a["yA"] + shift, a["zA"] + 9.0] for a in patch["atoms"]], dtype=np.float64)
+    nums = [14 if a["species"] == 1 else 6 for a in patch["atoms"]]
+    box_L = 2.0 * float(patch["radiusA"]) + 4.0
+    atoms = Atoms(numbers=nums, positions=pos, cell=[box_L, box_L, 18.0], pbc=False)
+    atoms.set_constraint(FixCartesian(list(range(len(atoms))), mask=(True, True, False)))
+    size = "small" if "small" in model_name else "large" if "large" in model_name else "medium"
+    atoms.calc = mace_mp(model=size, dispersion=False, default_dtype="float64")
+    e0 = float(atoms.get_potential_energy())
+    opt = FIRE(atoms, logfile=None)
+    opt.run(fmax=fmax, steps=max_steps)
+    e1 = float(atoms.get_potential_energy())
+    fz = np.abs(atoms.get_forces()[:, 2])
+    z = atoms.positions[:, 2] - 9.0
+    roles = [a["role"] for a in patch["atoms"]]
+    bulk = [z[i] for i, r in enumerate(roles) if r == "bulk_buffer"]
+    plane = float(np.mean(bulk)) if bulk else 0.0
+    ai = int(patch["anchorLocalIdx"])
+    bonds = []
+    for j, a in enumerate(patch["atoms"]):
+        if j == ai:
+            continue
+        r2d = math.hypot(a["xA"] - patch["atoms"][ai]["xA"], a["yA"] - patch["atoms"][ai]["yA"])
+        if r2d > 2.95:
+            continue
+        r3d = math.hypot(r2d, z[j] - z[ai])
+        bonds.append({"neighborLocalIdx": j, "species": "Si" if a["species"] == 1 else "C", "r2dA": round(r2d, 4), "r3dA": round(r3d, 4), "deltaZA": round(float(z[j] - z[ai]), 4)})
+    bonds.sort(key=lambda b: b["r3dA"])
+    for idx, atom_dict in enumerate(patch["atoms"]):
+        atom_dict["zA"] = float(z[idx])
+    rec.relaxed = True
+    rec.relaxed_payload = None
+    return {
+        "patch_id": rec.patch_id,
+        "backend": "mace",
+        "model": f"MACE-MP-0 ({size})",
+        "steps_taken": int(opt.nsteps),
+        "energy_gain_eV": round(e1 - e0, 4),
+        "max_fz_eV_A": round(float(fz.max()), 4),
+        "anchor_si_dz_A": round(float(z[ai] - plane), 3),
+        "anchor_bonds": bonds,
+    }
+
+
 @mcp.tool()
 def relax_z_only_mlip(
     patch_id: str,
@@ -300,27 +347,16 @@ def relax_z_only_mlip(
     if rec is None:
         return {"error": f"Unknown patch_id: {patch_id}"}
 
-    if HAS_ASE and HAS_MACE and HAS_NUMPY and "cluster-ace" not in model_name.lower():
-        patch = rec.payload
-        shift = float(patch["radiusA"]) + 2.0
-        pos = np.array([[a["xA"] + shift, a["yA"] + shift, a["zA"] + 9.0] for a in patch["atoms"]], dtype=np.float64)
-        nums = [14 if a["species"] == 1 else 6 for a in patch["atoms"]]
-        box_L = 2.0 * float(patch["radiusA"]) + 4.0
-        atoms = Atoms(numbers=nums, positions=pos, cell=[box_L, box_L, 18.0], pbc=[True, True, False])
-        atoms.set_constraint([FixCartesian(i, mask=[True, True, False]) for i in range(len(atoms))])
-        size = "small" if "small" in model_name else "large" if "large" in model_name else "medium"
-        atoms.calc = mace_mp(model=size, dispersion=False, default_dtype="float64")
-        opt = FIRE(atoms, logfile=None)
-        opt.run(fmax=float(fmax_eV_A), steps=int(max_steps))
-        for idx, atom_dict in enumerate(patch["atoms"]):
-            atom_dict["zA"] = float(atoms.positions[idx, 2] - 9.0)
+    if HAS_ASE and HAS_MACE and HAS_NUMPY:
+        return _relax_z_with_mace(rec, model_name, float(fmax_eV_A), int(max_steps))
 
     relaxed = _engine_relax_z(rec.payload, float(fmax_eV_A), int(max_steps))
     rec.relaxed = True
     rec.relaxed_payload = relaxed
     return {
         "patch_id": patch_id,
-        "model": model_name if (HAS_ASE and HAS_MACE) else relaxed["modelName"],
+        "backend": "surrogate",
+        "model": relaxed["modelName"],
         "steps_taken": relaxed["stepsTaken"],
         "energy_gain_eV": round(relaxed["energyGainEv"], 4),
         "max_fz_eV_A": round(relaxed["maxFzEvA"], 4),
@@ -347,7 +383,9 @@ def run_defect_zoom_md(
     md = _engine_zoom_md(relaxed, float(temp_K), int(steps), float(dt_fs))
     return {
         "patch_id": patch_id,
-        "model": model_name if (HAS_ASE and HAS_MACE) else SURROGATE_MODEL_NAME,
+        "backend": "surrogate",
+        "model": SURROGATE_MODEL_NAME,
+        "note": "Legacy MCP MD always uses the analytical surrogate. For MACE MD use graphene_lab.agent (run_mace_md).",
         "temp_K": md["tempK"],
         "steps": md["steps"],
         "mean_si_dz_A": round(md["meanSiDzA"], 3),

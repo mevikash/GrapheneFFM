@@ -293,6 +293,8 @@ export interface DefectBoundingBox {
 }
 
 export type LlmProviderId = 'gemini' | 'openai_compatible' | 'anthropic' | 'ollama';
+/** Providers recorded on agent runs; 'scripted' is the offline demo client of the Python agent server. */
+export type AgentRunProviderId = LlmProviderId | 'scripted';
 
 export interface LlmWorkflowSettings {
   provider: LlmProviderId;
@@ -329,7 +331,7 @@ export interface AgentSiteReview {
   anchorSiIdx: number;
   envClass: SiEnvironmentClass;
   modelUsed: string;
-  providerUsed: LlmProviderId;
+  providerUsed: AgentRunProviderId;
   anchorSiDzA: number;
   energyGainEv: number;
   recommendedSicCutA: number;
@@ -343,6 +345,156 @@ export interface AgentSiteReview {
   reviewedAtIso: string;
   /** Where this review came from; absent means produced in this session. */
   origin?: 'session' | 'traces_json' | 'csv';
+  /** Set by the agentic MACE workflow: simulator backend and ledger ids the values were copied from. */
+  simBackend?: 'mace' | 'surrogate';
+  ledgerResultIds?: string[];
+  roiId?: string;
+}
+
+/** Agentic MACE workflow (Python agent server) */
+export interface AgentRoi {
+  roi_id: string;
+  frame_idx: number;
+  bounds_A: [number, number, number, number];
+  target_kind: 'si_site' | 'carbon_region' | 'mixed';
+  label: string;
+  rationale: string;
+  priority: number;
+  anchor_si_idx: number | null;
+  core_atom_count: number;
+  core_atom_indices: number[];
+  status: 'proposed' | 'built' | 'simulated' | 'reported' | 'skipped';
+}
+
+export interface AgentStructure {
+  structure_id: string;
+  roi_id: string;
+  frame_idx: number;
+  n_atoms: number;
+  n_Si: number;
+  n_C: number;
+  role_counts: Record<string, number>;
+  outer_bounds_A: [number, number, number, number];
+  cell_A: [number, number, number];
+  params: Record<string, unknown>;
+  structure_hash: string;
+  atom_indices: number[];
+  roles: string[];
+  z_seed_A: number[];
+}
+
+export interface AgentLedgerRecord {
+  result_id: string;
+  seq: number;
+  kind: 'relax' | 'md';
+  roi_id: string;
+  structure_id: string;
+  structure_hash: string;
+  backend: 'mace' | 'surrogate';
+  model_label: string;
+  params: Record<string, unknown>;
+  outputs: Record<string, unknown>;
+  rationale: string;
+  created_at: string;
+  record_hash: string;
+  frame_idx: number;
+  atom_indices: number[];
+  relaxed_z_A?: number[];
+  energy_trace?: { step: number; energy_eV: number; fmax_eV_A: number }[];
+  temperature_trace_K?: number[];
+}
+
+export interface AgentClaimCheck {
+  n_claims: number;
+  n_unmatched: number;
+  status: 'ok' | 'numeric_claim_mismatch';
+  claims: { text: string; matched: boolean; matched_path: string | null }[];
+}
+
+export interface AgentFinding {
+  roi_id: string;
+  type: 'finding' | 'skipped';
+  interpretation: string;
+  confidence: 'low' | 'medium' | 'high' | null;
+  cited_result_ids: string[];
+  claim_check: AgentClaimCheck;
+}
+
+export interface AgentCutoff {
+  roi_id: string;
+  pair: 'C-C' | 'Si-C' | 'Si-Si';
+  cutoff_A: number;
+  rule: string;
+  source_result_id: string;
+  backend: 'mace' | 'surrogate';
+  rationale: string;
+}
+
+export interface AgentRejection {
+  turn: number;
+  tool: string;
+  param: string;
+  value: unknown;
+  allowed: string;
+  message: string;
+}
+
+export interface AgentToolLogEntry {
+  turn: number;
+  tool: string;
+  arguments: Record<string, unknown>;
+  status: 'ok' | 'rejected' | 'budget' | 'error' | 'cancelled';
+  result: unknown;
+  duration_s: number;
+}
+
+export interface AgentBackendInfo {
+  backend: 'mace' | 'surrogate';
+  description: string;
+  device?: string;
+  gpu?: string | null;
+  fallback_reason?: string | null;
+}
+
+export interface AgentBudget {
+  max_rois_simulated: number;
+  rois_simulated: number;
+  rois_remaining: number;
+  max_sims_per_roi: number;
+  max_atoms_per_structure: number;
+  simulations_run: number;
+}
+
+export interface AgentIntegrity {
+  records: number;
+  chain_ok: boolean;
+  head_hash: string;
+  unmatched_numeric_claims: number;
+  claim_check_status: 'ok' | 'numeric_claim_mismatch';
+  rejected_parameter_calls: number;
+}
+
+export interface AgenticRunState {
+  runId: string | null;
+  frameIdx: number;
+  status: 'idle' | 'running' | 'complete' | 'error' | 'cancelled';
+  statusMessage: string;
+  error?: string;
+  backend?: AgentBackendInfo;
+  budget?: AgentBudget;
+  rois: Record<string, AgentRoi>;
+  structures: Record<string, AgentStructure>;
+  ledger: AgentLedgerRecord[];
+  findings: AgentFinding[];
+  cutoffs: AgentCutoff[];
+  rejections: AgentRejection[];
+  turns: { turn: number; assistant_text: string[]; calls: { tool: string; arguments: Record<string, unknown> }[] }[];
+  toolLog: AgentToolLogEntry[];
+  integrity?: AgentIntegrity;
+  finalSummary?: string;
+  reportJsonUrl?: string;
+  reportHtmlUrl?: string;
+  simProgress?: string;
 }
 
 export interface AgentRunRecord {
@@ -350,7 +502,7 @@ export interface AgentRunRecord {
   frameIdx: number;
   anchorSiIdx: number;
   boxId?: string;
-  provider: LlmProviderId;
+  provider: AgentRunProviderId;
   model: string;
   startedAtIso: string;
   completedAtIso?: string;

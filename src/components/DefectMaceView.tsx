@@ -1,18 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AlertTriangle,
-  Bot,
-  Box,
-  Check,
-  CheckCircle2,
-  Copy,
-  Download,
-  Lock,
-  Play,
-  Square,
-  Terminal,
-  Trash2,
-} from 'lucide-react';
+import { Box, Check, Copy, Download, Lock, Terminal, Trash2 } from 'lucide-react';
 import atomicMcpServerPy from '../../python/atomic_mcp_server.py?raw';
 import agenticMaceLoopPy from '../../python/agentic_mace_loop.py?raw';
 import {
@@ -31,18 +18,15 @@ import {
   type MultiFrameOddityCatalog,
 } from '../physics/maceDefectEngine';
 import type {
-  AgentCommittedCutoff,
   AgentRunRecord,
   AgentSiteReview,
-  AgentToolCallRecord,
-  AgentTraceTurn,
   AnalysisConfig,
   DefectBoundingBox,
   FullAnalysisResult,
-  LlmProviderId,
   RawAtom,
   SiEnvironmentClass,
 } from '../physics/types';
+import { AgenticMacePanel } from './AgenticMacePanel';
 import { MathFormula } from './MathFormula';
 import { ScientificLineChart } from './ScientificChart';
 
@@ -68,39 +52,6 @@ interface DefectMaceViewProps {
   onResetWorkflow: () => void;
   onDownloadTextFile: (filename: string, content: string, mime: string) => void;
 }
-
-interface LlmStatusResponse {
-  activeProvider: string;
-  activeModel: string;
-  geminiConfigured: boolean;
-  openaiConfigured: boolean;
-  anthropicConfigured: boolean;
-  ollamaBaseUrl: string;
-  openaiBaseUrl: string;
-}
-
-const PROVIDER_DEFAULTS: Record<LlmProviderId, { label: string; model: string; baseUrl: string }> = {
-  gemini: {
-    label: 'Google Gemini (Server Env Key)',
-    model: 'gemini-3.5-flash-lite',
-    baseUrl: '',
-  },
-  openai_compatible: {
-    label: 'OpenAI / OpenRouter / DeepSeek / Groq',
-    model: 'gpt-4o-mini',
-    baseUrl: 'https://api.openai.com/v1',
-  },
-  anthropic: {
-    label: 'Anthropic Claude (Server Env Key)',
-    model: 'claude-sonnet-4-20250514',
-    baseUrl: 'https://api.anthropic.com',
-  },
-  ollama: {
-    label: 'Ollama / Local vLLM (OpenAI-Compatible)',
-    model: 'qwen2.5:14b',
-    baseUrl: 'http://localhost:11434/v1',
-  },
-};
 
 const ENV_CLASS_LABELS: { id: 'all' | 'oddities' | SiEnvironmentClass; label: string }[] = [
   { id: 'all', label: 'All Si' },
@@ -193,45 +144,12 @@ export function DefectMaceView({
     y1: number;
   } | null>(null);
 
-  // Provider-independent LLM settings (no browser key fields)
-  const [provider, setProvider] = useState<LlmProviderId>('gemini');
-  const [modelName, setModelName] = useState(PROVIDER_DEFAULTS.gemini.model);
-  const [customBaseUrl, setCustomBaseUrl] = useState('');
-  const [llmStatus, setLlmStatus] = useState<LlmStatusResponse | null>(null);
-
-  // Streaming execution state
-  const [agentRunning, setAgentRunning] = useState(false);
-  const [batchProgress, setBatchProgress] = useState<{
-    done: number;
-    total: number;
-    activeLabel: string;
-  } | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string>('');
-  const [agentError, setAgentError] = useState<string | null>(null);
-  const [agentObjective, setAgentObjective] = useState('');
-  const [appliedAgentCut, setAppliedAgentCut] = useState(false);
-  const abortControllerRef = useRef<AbortController | null>(null);
-
   const [pyTab, setPyTab] = useState<'mcp' | 'agent'>('mcp');
   const [copiedPy, setCopiedPy] = useState(false);
 
   const wideCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const zoomCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const crossSectionRef = useRef<HTMLCanvasElement | null>(null);
-
-  // Fetch safe boolean server provider readiness on mount
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/llm-status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: LlmStatusResponse | null) => {
-        if (!cancelled && data) setLlmStatus(data);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const angstromPerPx = analysis.calibration.angstromPerPx;
   const activeRawFrame = rawFrames[frameIdx] ?? rawFrames[0] ?? [];
@@ -263,7 +181,7 @@ export function DefectMaceView({
     [frameOutliers, selectedSiIdx]
   );
 
-  // Instant local MACE-cluster z-relaxation + zoomed defect NVT MD
+  // Instant local surrogate z-relaxation + zoomed defect NVT MD (manual preview, not MACE)
   const { patch, relaxation, mdResult } = useMemo(() => {
     const anchorIdx = activeOutlier?.anchorSiIdx ?? 0;
     const p = extractDefectSupercell(
@@ -806,265 +724,6 @@ export function DefectMaceView({
     onChangeSelectedSiKeys(siCatalog.odditySites.map((s) => s.key));
   };
 
-  const handleProviderChange = (nextProv: LlmProviderId) => {
-    setProvider(nextProv);
-    setModelName(PROVIDER_DEFAULTS[nextProv].model);
-    setCustomBaseUrl(PROVIDER_DEFAULTS[nextProv].baseUrl);
-  };
-
-  // Stream a single site workflow over SSE and update trace/boxes live
-  const streamSingleSiteWorkflow = async (
-    targetFrameIdx: number,
-    targetAnchorSiIdx: number,
-    signal: AbortSignal
-  ) => {
-    const runId = `run_f${targetFrameIdx}_si${targetAnchorSiIdx}_${Date.now().toString(36)}`;
-    let liveTurns: AgentTraceTurn[] = [];
-    let liveCutoffs: AgentCommittedCutoff[] = [];
-
-    const initialRun: AgentRunRecord = {
-      runId,
-      frameIdx: targetFrameIdx,
-      anchorSiIdx: targetAnchorSiIdx,
-      provider,
-      model: modelName.trim() || PROVIDER_DEFAULTS[provider].model,
-      startedAtIso: new Date().toISOString(),
-      status: 'running',
-      turns: [],
-      committedCutoffs: [],
-      finalNarrative: '',
-    };
-    onUpsertRun(initialRun);
-    onToggleOptionalOverlay(true);
-
-    const frameAtoms = rawFrames[targetFrameIdx] ?? rawFrames[0] ?? [];
-    const userBoxesForFrame = boundingBoxes
-      .filter((b) => b.frameIdx === targetFrameIdx && b.source === 'user')
-      .map((b) => ({
-        id: b.id,
-        label: b.label,
-        category: b.category,
-        xMinA: b.xMinA,
-        yMinA: b.yMinA,
-        xMaxA: b.xMaxA,
-        yMaxA: b.yMaxA,
-      }));
-
-    const resp = await fetch('/api/agent-defect-loop-stream', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal,
-      body: JSON.stringify({
-        frameIdx: targetFrameIdx,
-        angstromPerPx,
-        anchorSiIdx: targetAnchorSiIdx,
-        radiusA,
-        preservePores,
-        zSeedA,
-        mdTempK,
-        frameAtoms,
-        objectiveNote: agentObjective.trim() || undefined,
-        userBoundingBoxes: userBoxesForFrame,
-        llm: {
-          provider,
-          model: modelName.trim() || PROVIDER_DEFAULTS[provider].model,
-          baseUrl: customBaseUrl.trim() || undefined,
-        },
-      }),
-    });
-
-    if (!resp.ok || !resp.body) {
-      const errJson = await resp.json().catch(() => ({}));
-      throw new Error(String((errJson as Record<string, unknown>)?.error ?? `HTTP ${resp.status}`));
-    }
-
-    const reader = resp.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    const handleSseBlock = (block: string) => {
-      const lines = block.split(/\r?\n/);
-      let eventName = 'message';
-      const dataLines: string[] = [];
-      for (const ln of lines) {
-        if (ln.startsWith('event:')) eventName = ln.slice(6).trim();
-        else if (ln.startsWith('data:')) dataLines.push(ln.slice(5).trim());
-      }
-      if (dataLines.length === 0) return;
-      let payload: Record<string, unknown>;
-      try {
-        payload = JSON.parse(dataLines.join('\n')) as Record<string, unknown>;
-      } catch {
-        return;
-      }
-
-      if (eventName === 'status') {
-        setStatusMessage(String(payload.message ?? ''));
-      } else if (eventName === 'turn_start') {
-        const turnNum = Number(payload.turn ?? liveTurns.length + 1);
-        const thoughts = Array.isArray(payload.thoughts) ? payload.thoughts.map(String) : [];
-        if (!liveTurns.some((t) => t.turn === turnNum)) {
-          liveTurns = [...liveTurns, { turn: turnNum, thoughts, calls: [] }];
-          onUpsertRun({ ...initialRun, turns: liveTurns, committedCutoffs: liveCutoffs });
-        }
-      } else if (eventName === 'tool_call') {
-        const turnNum = Number(payload.turn ?? 1);
-        const rec: AgentToolCallRecord = {
-          tool: String(payload.tool ?? ''),
-          arguments: (payload.arguments ?? {}) as Record<string, unknown>,
-          result: payload.result,
-          timestampIso: String(payload.timestampIso ?? new Date().toISOString()),
-        };
-        liveTurns = liveTurns.map((t) =>
-          t.turn === turnNum ? { ...t, calls: [...t.calls, rec] } : t
-        );
-        if (!liveTurns.some((t) => t.turn === turnNum)) {
-          liveTurns = [...liveTurns, { turn: turnNum, thoughts: [], calls: [rec] }];
-        }
-        onUpsertRun({ ...initialRun, turns: liveTurns, committedCutoffs: liveCutoffs });
-      } else if (eventName === 'bounding_box') {
-        onAddBoundingBox(payload as unknown as DefectBoundingBox);
-      } else if (eventName === 'cutoff_committed') {
-        liveCutoffs = [...liveCutoffs, payload as unknown as AgentCommittedCutoff];
-        onUpsertRun({ ...initialRun, turns: liveTurns, committedCutoffs: liveCutoffs });
-      } else if (eventName === 'complete') {
-        const finalNarrative = String(payload.finalNarrative ?? '');
-        const completeTurns = Array.isArray(payload.trace)
-          ? (payload.trace as AgentTraceTurn[])
-          : liveTurns;
-        const completeCutoffs = Array.isArray(payload.committedCutoffs)
-          ? (payload.committedCutoffs as AgentCommittedCutoff[])
-          : liveCutoffs;
-        if (Array.isArray(payload.boundingBoxes)) {
-          for (const b of payload.boundingBoxes) {
-            onAddBoundingBox(b as DefectBoundingBox);
-          }
-        }
-        if (payload.siteReview && typeof payload.siteReview === 'object') {
-          onRecordSiteReview(payload.siteReview as AgentSiteReview);
-        }
-        onUpsertRun({
-          ...initialRun,
-          model: String(payload.model ?? initialRun.model),
-          status: 'complete',
-          completedAtIso: new Date().toISOString(),
-          turns: completeTurns,
-          committedCutoffs: completeCutoffs,
-          finalNarrative,
-        });
-      } else if (eventName === 'error') {
-        const msg = String(payload.error ?? 'Workflow stream error.');
-        onUpsertRun({
-          ...initialRun,
-          status: 'error',
-          errorMessage: msg,
-          turns: liveTurns,
-          committedCutoffs: liveCutoffs,
-        });
-        throw new Error(msg);
-      }
-    };
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const parts = buffer.split('\n\n');
-      buffer = parts.pop() ?? '';
-      for (const part of parts) {
-        if (part.trim()) handleSseBlock(part);
-      }
-    }
-    if (buffer.trim()) handleSseBlock(buffer);
-  };
-
-  const handleRunActiveOrSelected = async (mode: 'single' | 'batch') => {
-    const queue =
-      mode === 'batch' && selectedSiKeys.length > 0
-        ? selectedSiKeys
-            .map((k) => {
-              const [fStr, sStr] = k.split(':');
-              return { frameIdx: Number(fStr), anchorSiIdx: Number(sStr) };
-            })
-            .filter((x) => Number.isFinite(x.frameIdx) && Number.isFinite(x.anchorSiIdx))
-        : activeOutlier
-          ? [{ frameIdx, anchorSiIdx: activeOutlier.anchorSiIdx }]
-          : [];
-
-    if (queue.length === 0) return;
-    const ctrl = new AbortController();
-    abortControllerRef.current = ctrl;
-
-    setAgentRunning(true);
-    setAgentError(null);
-    setAppliedAgentCut(false);
-    setBatchProgress(
-      queue.length > 1
-        ? { done: 0, total: queue.length, activeLabel: `Fr ${queue[0].frameIdx + 1} · Si#${queue[0].anchorSiIdx}` }
-        : null
-    );
-
-    try {
-      for (let i = 0; i < queue.length; i++) {
-        if (ctrl.signal.aborted) break;
-        const item = queue[i];
-        setFrameIdx(item.frameIdx);
-        setSelectedSiIdx(item.anchorSiIdx);
-        if (queue.length > 1) {
-          setBatchProgress({
-            done: i,
-            total: queue.length,
-            activeLabel: `Fr ${item.frameIdx + 1} · Si#${item.anchorSiIdx}`,
-          });
-        }
-        await streamSingleSiteWorkflow(item.frameIdx, item.anchorSiIdx, ctrl.signal);
-        if (queue.length > 1) {
-          setBatchProgress({
-            done: i + 1,
-            total: queue.length,
-            activeLabel: `Completed Fr ${item.frameIdx + 1} · Si#${item.anchorSiIdx}`,
-          });
-        }
-      }
-    } catch (err) {
-      if (!ctrl.signal.aborted) {
-        setAgentError(
-          err instanceof Error ? err.message : 'Unable to execute the defect-agent workflow.'
-        );
-      }
-    } finally {
-      setAgentRunning(false);
-      setStatusMessage('');
-      abortControllerRef.current = null;
-    }
-  };
-
-  const handleStopBatch = () => {
-    abortControllerRef.current?.abort();
-    setAgentRunning(false);
-    setStatusMessage('Workflow stopped by user.');
-  };
-
-  const latestRun = agentRuns[0] ?? null;
-
-  const handleApplyAgentCutoffs = () => {
-    const committed =
-      latestRun?.committedCutoffs?.[latestRun.committedCutoffs.length - 1];
-    const targetSic = committed ? committed.rCutSicA : mdResult.derivedSicCutA;
-    onUpdateConfig({
-      cutoffStrategy: 'custom',
-      rCutCcA: committed?.rCutCcA ?? config.rCutCcA,
-      rCutSicA: targetSic,
-      rCutSisiA: committed?.rCutSisiA ?? config.rCutSisiA,
-      cutoffSwitchDA: committed?.switchingWidthA ?? config.cutoffSwitchDA,
-      si3BucklingDzA: Number(
-        Math.max(0.45, Math.min(0.85, Math.abs(relaxation.anchorSiDzA))).toFixed(2)
-      ),
-      applySi3BucklingCorrection: true,
-    });
-    setAppliedAgentCut(true);
-  };
-
   const activePySource = pyTab === 'mcp' ? atomicMcpServerPy : agenticMaceLoopPy;
   const activePyName = pyTab === 'mcp' ? 'atomic_mcp_server.py' : 'agentic_mace_loop.py';
 
@@ -1087,12 +746,6 @@ export function DefectMaceView({
     dashed: b.verdict === 'broken_pore_gap',
     points: mdResult.trace.map((t) => ({ x: t.timeFs, y: t.bondLengthsA[idx] ?? b.meanRA })),
   }));
-
-  const selectedProviderStatusOk =
-    provider === 'ollama' ||
-    (provider === 'gemini' && llmStatus?.geminiConfigured) ||
-    (provider === 'openai_compatible' && llmStatus?.openaiConfigured) ||
-    (provider === 'anthropic' && llmStatus?.anthropicConfigured);
 
   return (
     <div className="flex flex-col gap-10">
@@ -1280,13 +933,17 @@ export function DefectMaceView({
           <section className="border-t pt-4 border-slate-900">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
-                MCP Supercell &amp; xy-Lock
+                Manual Override (Surrogate Preview)
               </h2>
               <span className="inline-flex items-center gap-1 border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-700">
                 <Lock className="h-2.5 w-2.5 text-blue-600" />
                 xy Fixed · z Free
               </span>
             </div>
+            <p className="mt-1 text-[10.5px] text-slate-500">
+              Manual in-browser preview using the analytical surrogate (not MACE). In the agentic workflow below, the LLM
+              chooses buffer width, z seed, MD temperature and every other simulation input itself.
+            </p>
 
             <div className="mt-3 space-y-3">
               <div>
@@ -1394,7 +1051,7 @@ export function DefectMaceView({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
               <div>
                 <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
-                  Wide-View ROI Bounding Boxes &amp; Defect-Zoom xy-Locked Supercell
+                  Manual Preview: ROI Boxes &amp; Surrogate xy-Locked Supercell
                 </h2>
                 <p className="mt-0.5 text-[11px] text-slate-500">
                   {relaxation.classificationSummary}
@@ -1557,325 +1214,57 @@ export function DefectMaceView({
             </div>
           </section>
 
-          {/* Provider-Independent BYO-LLM + Streaming SSE Agentic Workflow */}
-          <section className="border-t border-slate-900">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-2.5">
-              <div className="flex items-center gap-2">
-                <Bot className="h-4 w-4 text-blue-600" aria-hidden="true" />
-                <div>
-                  <h2 className="font-serif text-[16px] font-medium leading-snug text-slate-900">
-                    Provider-Independent LLM + Atomic-MCP Streaming Workflow (SSE)
-                  </h2>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Bring any LLM endpoint (Gemini, OpenAI-compatible, Anthropic, Ollama) — nothing preconfigured, real-time streaming trace
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`border px-2 py-0.5 font-mono text-[10.5px] ${
-                    selectedProviderStatusOk
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                      : 'border-amber-200 bg-amber-50 text-amber-800'
-                  }`}
+          <AgenticMacePanel
+            frameIdx={frameIdx}
+            rawFrames={rawFrames}
+            angstromPerPx={angstromPerPx}
+            stemPixels={stemPixels}
+            imageSize={imageSize}
+            config={config}
+            onUpdateConfig={onUpdateConfig}
+            onUpsertBox={onAddBoundingBox}
+            onRemoveBox={onRemoveBoundingBox}
+            onRecordSiteReview={onRecordSiteReview}
+            onUpsertRun={onUpsertRun}
+          />
+
+          <section className="border-t border-slate-300 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="text-slate-500">
+                {agentRuns.length === 0
+                  ? 'No agent runs recorded yet.'
+                  : `${agentRuns.length} run(s) · ${reviewedCount} reviewed Si sites · ${boundingBoxes.length} ROI boxes`}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDownloadTextFile('agent_mcp_traces.json', buildTracesJson(agentRuns, boundingBoxes, reviewedSites), 'application/json')
+                  }
+                  className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
                 >
-                  {provider === 'ollama'
-                    ? 'Local Ollama / vLLM Endpoint'
-                    : selectedProviderStatusOk
-                      ? `Server Key Configured (${provider})`
-                      : `Set Server Key in .env (${provider})`}
-                </span>
-              </div>
-            </div>
-
-            <div className="py-4">
-              {/* BYO-LLM Provider, Model, Endpoint URL */}
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
-                <div>
-                  <label htmlFor="llm-provider-select" className="block text-[10.5px] font-medium text-slate-600">
-                    LLM Provider
-                  </label>
-                  <select
-                    id="llm-provider-select"
-                    value={provider}
-                    onChange={(e) => handleProviderChange(e.target.value as LlmProviderId)}
-                    className="mt-1 h-9 w-full border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-                  >
-                    {(Object.keys(PROVIDER_DEFAULTS) as LlmProviderId[]).map((pid) => (
-                      <option key={pid} value={pid}>
-                        {PROVIDER_DEFAULTS[pid].label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="llm-model-input" className="block text-[10.5px] font-medium text-slate-600">
-                    Model ID
-                  </label>
-                  <input
-                    id="llm-model-input"
-                    type="text"
-                    value={modelName}
-                    onChange={(e) => setModelName(e.target.value)}
-                    placeholder="e.g., gpt-4o-mini, claude-sonnet-4-20250514, qwen2.5:14b"
-                    className="mt-1 h-9 w-full border border-slate-300 bg-white px-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="llm-baseurl-input" className="block text-[10.5px] font-medium text-slate-600">
-                    Custom Base URL (Optional)
-                  </label>
-                  <input
-                    id="llm-baseurl-input"
-                    type="url"
-                    value={customBaseUrl}
-                    onChange={(e) => setCustomBaseUrl(e.target.value)}
-                    placeholder={
-                      provider === 'gemini'
-                        ? 'Google GenAI default'
-                        : PROVIDER_DEFAULTS[provider].baseUrl
-                    }
-                    className="mt-1 h-9 w-full border border-slate-300 bg-white px-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Action Controls */}
-              <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-center">
-                <input
-                  type="text"
-                  value={agentObjective}
-                  onChange={(e) => setAgentObjective(e.target.value)}
-                  placeholder="Optional investigation note (e.g., verify strained Si–C bridges & draw bounding box around pore edge)"
-                  aria-label="Atomic-MCP agent investigation note"
-                  className="h-9 flex-1 border border-slate-300 bg-white px-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
-                />
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleRunActiveOrSelected('single')}
-                    disabled={agentRunning || !activeOutlier}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 border border-blue-600 bg-blue-600 px-3.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    <span>Run Active Site (SSE)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleRunActiveOrSelected('batch')}
-                    disabled={agentRunning || selectedSiKeys.length === 0}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 border border-slate-900 bg-slate-900 px-3.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    <span>Run Selected Batch ({selectedSiKeys.length})</span>
-                  </button>
-
-                  {agentRunning && (
-                    <button
-                      type="button"
-                      onClick={handleStopBatch}
-                      className="inline-flex h-9 items-center gap-1 border border-rose-600 bg-rose-600 px-3 text-xs font-medium text-white hover:bg-rose-700"
-                    >
-                      <Square className="h-3 w-3" />
-                      <span>Stop</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {(agentRunning || batchProgress) && (
-                <div className="mt-3 border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-900">
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-                    <span>{statusMessage || 'Streaming MCP tool trace…'}</span>
-                    {batchProgress && (
-                      <span>
-                        Batch: {batchProgress.done} / {batchProgress.total} ({batchProgress.activeLabel})
-                      </span>
-                    )}
-                  </div>
-                  {batchProgress && (
-                    <div className="mt-1.5 h-1.5 w-full bg-blue-200">
-                      <div
-                        className="h-full bg-blue-600 transition-all"
-                        style={{
-                          width: `${Math.round((batchProgress.done / Math.max(1, batchProgress.total)) * 100)}%`,
-                        }}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {agentError && (
-                <div
-                  role="alert"
-                  className="mt-3 flex items-start gap-2 border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
+                  <Download className="h-3 w-3" />
+                  <span>Traces JSON</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDownloadTextFile('si_unique_objects_50frames.csv', buildSiObjectsCsv(siCatalog.allSites, reviewedSites), 'text/csv')
+                  }
+                  className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
                 >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                  <div>
-                    <div className="font-semibold">Agentic MCP Workflow Notice</div>
-                    <div className="mt-0.5 text-[11px]">{agentError}</div>
-                  </div>
-                </div>
-              )}
-
-              {/* Export Bar for Traces, Objects & ROI Boxes */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px]">
-                <span className="text-slate-500">
-                  {agentRuns.length === 0
-                    ? 'No execution trace recorded yet (nothing preconfigured).'
-                    : `${agentRuns.length} run(s) · ${reviewedCount} reviewed Si sites · ${boundingBoxes.length} ROI boxes`}
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onDownloadTextFile(
-                        'agent_mcp_traces.json',
-                        buildTracesJson(agentRuns, boundingBoxes, reviewedSites),
-                        'application/json'
-                      )
-                    }
-                    className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
-                  >
-                    <Download className="h-3 w-3" />
-                    <span>Traces JSON</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onDownloadTextFile(
-                        'si_unique_objects_50frames.csv',
-                        buildSiObjectsCsv(siCatalog.allSites, reviewedSites),
-                        'text/csv'
-                      )
-                    }
-                    className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
-                  >
-                    <Download className="h-3 w-3" />
-                    <span>All Si Objects CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onDownloadTextFile(
-                        'roi_bounding_boxes.csv',
-                        buildBoundingBoxesCsv(boundingBoxes),
-                        'text/csv'
-                      )
-                    }
-                    className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
-                  >
-                    <Download className="h-3 w-3" />
-                    <span>ROI Boxes CSV</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Empty state vs Live Streaming Trace Runs */}
-              {agentRuns.length === 0 ? (
-                <div
-                  data-testid="agent-trace-empty"
-                  className="mt-3 border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-600"
+                  <Download className="h-3 w-3" />
+                  <span>All Si Objects CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDownloadTextFile('roi_bounding_boxes.csv', buildBoundingBoxesCsv(boundingBoxes), 'text/csv')}
+                  className="inline-flex items-center gap-1 border border-slate-300 bg-transparent px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-900"
                 >
-                  Nothing is preconfigured. Select any unique Si environments in the catalog (or drag an ROI box on the wide-view frame above), choose your LLM provider, and run to watch MCP tool calls and bounding boxes build in real time.
-                </div>
-              ) : (
-                <div data-testid="agent-trace-panel" className="mt-3 space-y-3">
-                  {agentRuns.slice(0, 8).map((run) => (
-                    <div
-                      key={run.runId}
-                      className="min-w-0 space-y-2.5 border-l pl-3.5 py-1 border-slate-300"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                          {run.status === 'complete' ? (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                          ) : run.status === 'error' ? (
-                            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
-                          ) : (
-                            <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-                          )}
-                          <span>
-                            Fr {run.frameIdx + 1} · Si #{run.anchorSiIdx} ({run.provider}: {run.model}) ·{' '}
-                            {run.turns.length} turns
-                          </span>
-                        </div>
-                        {run.committedCutoffs.length > 0 && run.runId === latestRun?.runId && (
-                          <button
-                            type="button"
-                            onClick={handleApplyAgentCutoffs}
-                            className="inline-flex items-center gap-1.5 border border-slate-900 bg-slate-900 px-3 py-1 text-xs font-medium text-white hover:bg-slate-800"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            <span>
-                              {appliedAgentCut ? 'Applied to Pipeline' : 'Apply Agent Cutoffs'}
-                            </span>
-                          </button>
-                        )}
-                      </div>
-
-                      {run.finalNarrative && (
-                        <div className="border-t pt-2.5 text-xs leading-relaxed text-slate-800 break-words border-slate-300">
-                          {run.finalNarrative.split(/(\$[^$]+\$)/g).map((seg, i) =>
-                            seg.startsWith('$') && seg.endsWith('$') && seg.length > 2 ? (
-                              <MathFormula key={i} latex={seg.slice(1, -1)} />
-                            ) : (
-                              <span key={i}>{seg}</span>
-                            )
-                          )}
-                        </div>
-                      )}
-
-                      {run.committedCutoffs.length > 0 && (
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          {run.committedCutoffs.map((c, idx) => (
-                            <div key={idx} className="min-w-0 border border-emerald-200 bg-emerald-50/70 p-2 text-xs">
-                              <div className="font-semibold text-emerald-900 break-words">
-                                Committed Cutoff: {c.siSiteClass}
-                              </div>
-                              <div className="mt-0.5 font-mono text-[11px] text-emerald-800 tabular-nums">
-                                R_CC={c.rCutCcA.toFixed(3)}Å · R_SiC={c.rCutSicA.toFixed(3)}Å · R_SiSi=
-                                {c.rCutSisiA.toFixed(3)}Å (±{c.switchingWidthA.toFixed(3)}Å)
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="space-y-1.5">
-                        {run.turns.map((step) => (
-                          <div key={step.turn} className="border-t pt-2 text-[11px] border-slate-300">
-                            <div className="flex items-center justify-between font-mono text-[10px] font-semibold text-slate-700">
-                              <span>TURN {step.turn}</span>
-                              <span>{step.calls.length} MCP call(s)</span>
-                            </div>
-                            {step.thoughts.length > 0 && (
-                              <p className="mt-1 border-l-2 border-blue-300 pl-2 italic text-slate-600 break-words">
-                                {step.thoughts.join(' ')}
-                              </p>
-                            )}
-                            {step.calls.map((c, cIdx) => (
-                              <div key={cIdx} className="mt-1.5 border-l pl-2 py-0.5 border-slate-300">
-                                <div className="font-mono text-[10.5px] font-semibold text-blue-700 break-all">
-                                  mcp::{c.tool}({JSON.stringify(c.arguments)})
-                                </div>
-                                <pre className="mt-1 max-h-[110px] overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] text-slate-700">
-                                  {JSON.stringify(c.result, null, 2)}
-                                </pre>
-                              </div>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                  <Download className="h-3 w-3" />
+                  <span>ROI Boxes CSV</span>
+                </button>
+              </div>
             </div>
           </section>
 
